@@ -1,6 +1,9 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { AppError, replayAnswer } from './analysis.js';
 
 const GOALKEEPER_STATES = new Set(['visible', 'not_visible', 'uncertain']);
+const DRAFT_ID_RE = /^draft-[a-f0-9]{12}$/u;
 
 const VERIFIED_CLIPS = [
   {
@@ -462,9 +465,8 @@ const CLIP_BY_ID = new Map(
   ])
 );
 
-/** Return lightweight catalog summaries for every verified sample clip. */
-export function listCatalog() {
-  return VERIFIED_CLIPS.map((clip) => ({
+function toSummary(clip) {
+  return {
     id: clip.id,
     title: clip.title,
     durationSeconds: clip.durationSeconds,
@@ -476,14 +478,61 @@ export function listCatalog() {
     momentCount: clip.events.length,
     licenseSummary: clip.licenseSummary,
     attribution: clip.attribution,
-    warnings: [...clip.warnings],
-  }));
+    warnings: [...(clip.warnings || [])],
+  };
 }
 
-/** Look up a verified sample clip record by its allowlisted ID. */
-export function getClipById(id) {
+function loadDraftClip(id, draftsDir) {
+  if (!draftsDir || typeof id !== 'string' || !DRAFT_ID_RE.test(id)) return null;
+  try {
+    const dir = resolve(draftsDir);
+    const jsonPath = join(dir, `${id}.json`);
+    const mp4Path = join(dir, `${id}.mp4`);
+    if (!existsSync(jsonPath) || !existsSync(mp4Path)) return null;
+    const raw = JSON.parse(readFileSync(jsonPath, 'utf8'));
+    if (!raw || typeof raw !== 'object' || raw.id !== id) return null;
+    const events = validateAuthoredMoments(raw.events || [], Number(raw.durationSeconds));
+    return {
+      ...raw,
+      id,
+      filePath: mp4Path,
+      mediaUrl: `/media/${id}`,
+      verificationStatus: 'unverified_ai',
+      sourceLabel: raw.sourceLabel || 'Auto-tracked + Gemini grounded draft (unverified AI)',
+      licenseSummary: raw.licenseSummary || 'Local draft',
+      attribution: raw.attribution || 'Generated locally with YOLO11 + Set-of-Mark + Gemini.',
+      warnings: Array.isArray(raw.warnings) ? raw.warnings.slice(0, 4) : [],
+      events,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function listDraftClips(draftsDir) {
+  if (!draftsDir || !existsSync(draftsDir)) return [];
+  try {
+    const dir = resolve(draftsDir);
+    return readdirSync(dir)
+      .filter((name) => name.endsWith('.json') && DRAFT_ID_RE.test(name.slice(0, -5)))
+      .sort()
+      .map((name) => loadDraftClip(name.slice(0, -5), dir))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** Return lightweight catalog summaries for verified sample clips and optional saved drafts. */
+export function listCatalog({ draftsDir = null } = {}) {
+  const clips = [...VERIFIED_CLIPS, ...listDraftClips(draftsDir)];
+  return clips.map(toSummary);
+}
+
+/** Look up a verified sample clip or saved draft record by its allowlisted ID. */
+export function getClipById(id, { draftsDir = null } = {}) {
   if (typeof id !== 'string') return null;
-  const found = CLIP_BY_ID.get(id);
+  const found = CLIP_BY_ID.get(id) || loadDraftClip(id, draftsDir);
   return found ? structuredClone(found) : null;
 }
 

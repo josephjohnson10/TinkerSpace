@@ -3,10 +3,13 @@
 .env.*
 !.env.example
 
-# Local research exports and operating-system files.
+# Local research exports, python env/weights, and operating-system files.
 .lavish/
 .local-eval/
 .local-data/
+.local-models/
+.venv/
+__pycache__/
 test-results/
 playwright-report/
 .DS_Store

@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { createReplayServer } from '../src/server.js';
 
 function requestedPort() {
@@ -11,7 +12,8 @@ function requestedPort() {
   return 3000;
 }
 
-const server = createReplayServer();
+const draftsDir = process.argv.includes('--no-drafts') ? null : resolve('.local-data/drafts');
+const server = createReplayServer({ draftsDir });
 const port = requestedPort();
 
 server.listen(port, '127.0.0.1', () => {

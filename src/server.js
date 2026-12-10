@@ -115,8 +115,8 @@ function parseByteRange(rangeHeader, fileSize) {
   return { start, end };
 }
 
-async function serveMedia(req, res, clipId) {
-  const clip = getClipById(clipId);
+async function serveMedia(req, res, clipId, draftsDir) {
+  const clip = getClipById(clipId, { draftsDir });
   if (!clip) {
     sendJson(res, 404, { code: 'NOT_FOUND', message: 'Clip not found.' });
     return;
@@ -170,7 +170,7 @@ async function serveMedia(req, res, clipId) {
 }
 
 /** Create the local-only HTTP server for the accessible football replay prototype. */
-export function createReplayServer() {
+export function createReplayServer({ draftsDir = null } = {}) {
   return createServer(async (req, res) => {
     try {
       const host = req.headers.host;
@@ -196,13 +196,13 @@ export function createReplayServer() {
       }
 
       if (method === 'GET' && path === '/api/clips') {
-        sendJson(res, 200, { clips: listCatalog() });
+        sendJson(res, 200, { clips: listCatalog({ draftsDir }) });
         return;
       }
 
       const clipDetailMatch = /^\/api\/clips\/([a-z0-9-]+)$/u.exec(path);
       if (method === 'GET' && clipDetailMatch) {
-        const clip = getClipById(clipDetailMatch[1]);
+        const clip = getClipById(clipDetailMatch[1], { draftsDir });
         if (!clip) {
           sendJson(res, 404, { code: 'NOT_FOUND', message: 'Clip not found.' });
           return;
@@ -213,7 +213,7 @@ export function createReplayServer() {
 
       const vttMatch = /^\/api\/clips\/([a-z0-9-]+)\/vtt$/u.exec(path);
       if (method === 'GET' && vttMatch) {
-        const clip = getClipById(vttMatch[1]);
+        const clip = getClipById(vttMatch[1], { draftsDir });
         if (!clip) {
           sendJson(res, 404, { code: 'NOT_FOUND', message: 'Clip not found.' });
           return;
@@ -225,7 +225,7 @@ export function createReplayServer() {
 
       const answerMatch = /^\/api\/clips\/([a-z0-9-]+)\/answer$/u.exec(path);
       if (method === 'POST' && answerMatch) {
-        const clip = getClipById(answerMatch[1]);
+        const clip = getClipById(answerMatch[1], { draftsDir });
         if (!clip) {
           sendJson(res, 404, { code: 'NOT_FOUND', message: 'Clip not found.' });
           return;
@@ -254,7 +254,7 @@ export function createReplayServer() {
 
       const mediaMatch = /^\/media\/([a-z0-9-]+)$/u.exec(path);
       if ((method === 'GET' || method === 'HEAD') && mediaMatch) {
-        await serveMedia(req, res, mediaMatch[1]);
+        await serveMedia(req, res, mediaMatch[1], draftsDir);
         return;
       }
 

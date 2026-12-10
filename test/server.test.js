@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createReplayServer } from '../src/server.js';
 
 let server;
@@ -129,4 +132,61 @@ test('rejects untrusted Origin on POST endpoints', async () => {
     body: JSON.stringify({ kind: 'unclear', momentIndex: 0 }),
   });
   assert.equal(res.status, 403);
+});
+
+test('serves validated saved drafts when draftsDir is configured', async () => {
+  const draftsDir = await mkdtemp(join(tmpdir(), 'htg-drafts-'));
+  const draftId = 'draft-abcdef123456';
+  let draftServer;
+  try {
+    await writeFile(join(draftsDir, `${draftId}.mp4`), Buffer.from('fake-mp4-bytes'));
+    await writeFile(
+      join(draftsDir, `${draftId}.json`),
+      JSON.stringify({
+        id: draftId,
+        title: 'Sample draft (Auto draft)',
+        durationSeconds: 8,
+        width: 640,
+        height: 480,
+        hasAudio: false,
+        status: 'limited',
+        verificationStatus: 'unverified_ai',
+        overview: 'Ball moves camera-left.',
+        warnings: ['Ball path is brief.'],
+        events: [
+          {
+            startSeconds: 1,
+            endSeconds: 4,
+            title: 'Move left',
+            description: 'Ball moves camera-left.',
+            goalkeeperVisibility: 'uncertain',
+            goalkeeperDescription: null,
+            uncertainty: ['View is distant.'],
+          },
+        ],
+      })
+    );
+
+    draftServer = createReplayServer({ draftsDir });
+    await new Promise((resolve) => draftServer.listen(0, '127.0.0.1', resolve));
+    const draftBase = `http://127.0.0.1:${draftServer.address().port}`;
+
+    const listRes = await fetch(`${draftBase}/api/clips`);
+    const listData = await listRes.json();
+    assert.equal(listData.clips.length, 7);
+    assert.equal(listData.clips[6].id, draftId);
+    assert.equal(listData.clips[6].verificationStatus, 'unverified_ai');
+
+    const detailRes = await fetch(`${draftBase}/api/clips/${draftId}`);
+    assert.equal(detailRes.status, 200);
+    const detail = await detailRes.json();
+    assert.equal(detail.mediaUrl, `/media/${draftId}`);
+
+    const mediaRes = await fetch(`${draftBase}/media/${draftId}`);
+    assert.equal(mediaRes.status, 200);
+    assert.equal(await mediaRes.text(), 'fake-mp4-bytes');
+  } finally {
+    if (draftServer) await new Promise((resolve) => draftServer.close(resolve));
+    await rm(draftsDir, { recursive: true, force: true });
+  }
 });
