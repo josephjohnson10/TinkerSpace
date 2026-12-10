@@ -23,11 +23,10 @@ test('serves accessible HTML UI and static assets', async () => {
   assert.match(res.headers.get('content-security-policy') || '', /default-src 'self'/);
   const html = await res.text();
   assert.match(html, /Hear the Game/i);
-  assert.match(html, /aria-live="off"/);
   assert.doesNotMatch(html, /aria-live="assertive"/);
-  assert.match(html, /id="coach-toggle-btn"/);
-  assert.match(html, /id="local-video-btn"/);
-  assert.match(html, /id="import-cues-btn"/);
+  assert.doesNotMatch(html, /coach-drawer|author-form|local-video/i);
+  assert.match(html, /id="read-btn"/);
+  assert.match(html, /id="play-clip-btn"/);
 
   const jsRes = await fetch(`${baseUrl}/app.js`);
   assert.equal(jsRes.status, 200);

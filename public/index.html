@@ -7,169 +7,56 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#player-section">Skip to player</a>
+  <a class="skip-link" href="#main-content">Skip to replay</a>
 
-  <header class="site-header">
-    <div class="container header-bar">
-      <div class="brand">
-        <h1>Hear the Game</h1>
-        <span id="clip-status-pill" class="badge badge-verified">Human-reviewed</span>
-      </div>
-      <button
-        id="coach-toggle-btn"
-        type="button"
-        class="btn btn-secondary"
-        aria-expanded="false"
-        aria-controls="coach-drawer"
-      >
-        Coach Tools
-      </button>
+  <main id="main-content" class="container" tabindex="-1">
+    <header class="header">
+      <h1>Hear the Game</h1>
+      <p class="subtitle">Human-reviewed football clips you can explore by sound and text.</p>
+    </header>
+
+    <div class="field">
+      <label for="clip-select">Choose a clip</label>
+      <select id="clip-select"></select>
     </div>
-  </header>
 
-  <main class="container layout">
-    <section class="toolbar" aria-label="Clip and audio mode">
-      <div class="field clip-picker">
-        <label for="clip-select" class="sr-only">Choose verified clip</label>
-        <select id="clip-select"></select>
+    <section class="card" aria-labelledby="moment-heading">
+      <video id="clip-video" class="video" preload="metadata" playsinline>
+        <track id="track-descriptions" kind="descriptions" srclang="en" label="Audio descriptions" />
+      </video>
+
+      <div class="meta-row">
+        <h2 id="moment-heading" class="moment-label">Overview</h2>
+        <button id="play-clip-btn" type="button" class="btn">Play Clip</button>
       </div>
 
-      <div class="radio-row" role="radiogroup" aria-label="Narration mode">
-        <label class="radio-pill">
-          <input type="radio" name="narration-mode" value="speech" checked />
-          <span>Voice</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="narration-mode" value="aria" />
-          <span>ARIA</span>
-        </label>
-        <label class="radio-pill">
-          <input type="radio" name="narration-mode" value="muted" />
-          <span>Text</span>
-        </label>
+      <p id="readout-text" class="readout-text" role="status" aria-live="polite" aria-atomic="true">
+        Loading clip…
+      </p>
+      <p id="readout-note" class="note-text" hidden></p>
+
+      <div class="controls" role="group" aria-label="Moment navigation and speech">
+        <button id="prev-btn" type="button" class="btn">Prev</button>
+        <button id="read-btn" type="button" class="btn btn-primary">Read Aloud</button>
+        <button id="next-btn" type="button" class="btn">Next</button>
+        <button id="stop-btn" type="button" class="btn">Stop</button>
       </div>
     </section>
 
-    <p id="status-banner" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Ready.</p>
-
-    <div class="main-grid">
-      <section id="player-section" class="panel player-panel" aria-labelledby="player-heading" tabindex="-1">
-        <h2 id="player-heading" class="sr-only">Replay Player</h2>
-
-        <div class="video-wrap">
-          <video id="clip-video" controls preload="metadata" playsinline>
-            <track id="track-descriptions" kind="descriptions" srclang="en" label="Audio descriptions" />
-            <track id="track-chapters" kind="chapters" srclang="en" label="Moments" />
-          </video>
-        </div>
-
-        <div class="action-row" role="group" aria-label="Moment playback and voice">
-          <button id="prev-moment-btn" type="button" class="btn btn-secondary">Prev</button>
-          <button id="repeat-moment-btn" type="button" class="btn btn-primary">Describe</button>
-          <button id="next-moment-btn" type="button" class="btn btn-secondary">Next</button>
-          <button id="stop-speech-btn" type="button" class="btn btn-secondary">Stop</button>
-        </div>
-
-        <div class="readout-card">
-          <div class="readout-header">
-            <span class="readout-label">Description</span>
-            <button id="read-overview-btn" type="button" class="btn btn-link">Overview</button>
-          </div>
-          <p id="live-narration" class="narration-text" role="status" aria-live="off" aria-atomic="true">
-            Select a moment to hear its description.
-          </p>
-          <ul id="clip-warnings" class="warning-list"></ul>
-
-          <div class="qa-bar" role="group" aria-label="Ask about active moment">
-            <button type="button" class="btn btn-secondary qa-btn" data-qa="previous">Earlier?</button>
-            <button type="button" class="btn btn-secondary qa-btn" data-qa="goalkeeper">Goalkeeper?</button>
-            <button type="button" class="btn btn-secondary qa-btn" data-qa="unclear">Unclear?</button>
-          </div>
-          <p id="qa-answer" class="answer-text" aria-live="off" hidden></p>
-        </div>
-      </section>
-
-      <aside class="panel moments-panel" aria-labelledby="moments-heading">
-        <div class="panel-header">
-          <h2 id="moments-heading" tabindex="-1">Moments</h2>
-          <span id="moment-count" class="muted">0</span>
-        </div>
-        <ol id="moments-list" class="moments-list"></ol>
-      </aside>
-    </div>
-
-    <section id="coach-drawer" class="panel coach-drawer" aria-labelledby="coach-heading" hidden>
-      <div class="panel-header">
-        <h2 id="coach-heading">Coach &amp; Local MP4 Tools</h2>
-        <div class="action-row">
-          <button id="local-video-btn" type="button" class="btn btn-secondary">Load Local MP4</button>
-          <input id="local-video-input" type="file" accept="video/mp4,.mp4" hidden />
-          <button id="reload-clip-btn" type="button" class="btn btn-secondary">Back to Sample</button>
-        </div>
+    <section class="qa" aria-labelledby="qa-heading">
+      <h2 id="qa-heading" class="section-label">Ask about this moment</h2>
+      <div class="controls" role="group" aria-label="Moment questions">
+        <button type="button" class="btn qa-btn" data-qa="previous">Earlier?</button>
+        <button type="button" class="btn qa-btn" data-qa="goalkeeper">Goalkeeper?</button>
+        <button type="button" class="btn qa-btn" data-qa="unclear">Unclear?</button>
       </div>
-
-      <form id="author-form" class="author-form">
-        <div class="author-times">
-          <div class="field">
-            <label for="cue-start">Start (s)</label>
-            <div class="input-action">
-              <input id="cue-start" type="number" min="0" step="0.1" value="0" required />
-              <button id="mark-start-btn" type="button" class="btn btn-secondary">Now</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="cue-end">End (s)</label>
-            <div class="input-action">
-              <input id="cue-end" type="number" min="0.1" step="0.1" value="2" required />
-              <button id="mark-end-btn" type="button" class="btn btn-secondary">Now</button>
-            </div>
-          </div>
-          <div class="field">
-            <label for="cue-keeper-vis">Goalkeeper</label>
-            <select id="cue-keeper-vis">
-              <option value="uncertain">Uncertain</option>
-              <option value="visible">Visible</option>
-              <option value="not_visible">Not visible</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="cue-title">Title</label>
-          <input id="cue-title" type="text" maxlength="90" placeholder="e.g., Shot toward camera-left post" required />
-        </div>
-
-        <div class="field">
-          <label for="cue-description">Visible description (use camera-left / camera-right)</label>
-          <textarea id="cue-description" rows="2" maxlength="400" placeholder="Describe only clearly visible movement." required></textarea>
-        </div>
-
-        <div class="two-col">
-          <div class="field">
-            <label for="cue-keeper-desc">Goalkeeper note (if visible)</label>
-            <input id="cue-keeper-desc" type="text" maxlength="250" placeholder="e.g., Keeper dives camera-left." />
-          </div>
-          <div class="field">
-            <label for="cue-uncertainty">Uncertainty (optional)</label>
-            <input id="cue-uncertainty" type="text" maxlength="250" placeholder="e.g., Contact obscured." />
-          </div>
-        </div>
-
-        <div class="action-row">
-          <button type="submit" class="btn btn-primary">Add Moment</button>
-          <button id="export-vtt-btn" type="button" class="btn btn-secondary">Export .vtt</button>
-          <button id="export-json-btn" type="button" class="btn btn-secondary">Export .json</button>
-          <button id="import-cues-btn" type="button" class="btn btn-secondary">Import</button>
-          <input id="import-cues-input" type="file" accept=".json,.vtt" hidden />
-        </div>
-        <p id="author-feedback" class="muted" aria-live="polite"></p>
-      </form>
+      <p id="qa-answer" class="answer-text" role="status" aria-live="polite" aria-atomic="true" hidden></p>
     </section>
+
+    <footer class="footer">
+      <p id="provenance-footer"></p>
+    </footer>
   </main>
-
-  <footer class="container site-footer">
-    <p id="provenance-footer"></p>
-  </footer>
 
   <script type="module" src="/app.js"></script>
 </body>

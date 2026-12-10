@@ -21,11 +21,11 @@ earlier automatic-analysis proposal.
 ## What exists
 
 - **Local human-reviewed replay app (`npm start`):** Same-origin Node.js server
-  (`127.0.0.1`) serving an accessible player, bundled human-reviewed moments for
-  all six clips (`clip-001`–`clip-005`, `control-001`), deterministic three-question
-  replay Q&A, Web Speech / ARIA live-region / text-only modes without competing
-  speech, local browser-only MP4 loading, and WebVTT / JSON cue authoring and
-  export.
+  (`127.0.0.1`) serving a single-column accessible player for all six
+  human-reviewed clips (`clip-001`–`clip-005`, `control-001`) with clip audio
+  playback (`Play Clip`), `Prev` / `Read Aloud` / `Next` / `Stop` controls, and
+  deterministic three-question replay Q&A (`Earlier?`, `Goalkeeper?`, `Unclear?`).
+  Server endpoints for WebVTT tracks and validation remain covered by tests.
 - **Developer feasibility harness (`npm run pilot`):** Local CLI for inspecting
   an MP4, testing Gemini video analysis, validating structure, and deleting the
   upload (kept for reproducibility; disabled from end-user UI).
