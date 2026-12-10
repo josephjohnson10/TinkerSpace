@@ -1,0 +1,4 @@
+# Local credentials. Commit only the empty example.
+.env
+.env.*
+!.env.example
