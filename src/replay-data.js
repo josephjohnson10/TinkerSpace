@@ -191,7 +191,7 @@ const VERIFIED_CLIPS = [
     sourceLabel: 'Human frame-based visual review (REFERENCE_NOTES.md; not AI-generated)',
     licenseSummary: 'CC BY 2.0',
     attribution: 'Original: "Keller saves PK attempt by Henry.ogv" by Ted Kerwin (CC BY 2.0). No endorsement implied.',
-    overview: 'Elevated 9-second view of a penalty-area kick. A white-and-red player kicks toward camera-left while the dark-clad goalkeeper dives camera-left near the post.',
+    overview: 'Elevated 9-second view of a penalty-area kick toward the goal on camera-right. A white-and-red player approaches from camera-left and strikes the ball toward the camera-left side of the goal while the dark-clad goalkeeper dives camera-left near the post.',
     warnings: [
       'Exact ball-to-keeper or post contact around 4.5–4.9 s is unresolved in frame inspection.',
       'Do not certify save, post hit, or wide miss from these frames alone.',
@@ -214,7 +214,7 @@ const VERIFIED_CLIPS = [
         startSeconds: 3.1,
         endSeconds: 4.4,
         title: 'Run-up and strike',
-        description: 'A player in white shirts and red shorts approaches from camera-left and strikes the ball around 4.4 seconds.',
+        description: 'A player in white shirts and red shorts approaches from camera-left and strikes the ball toward the goal on camera-right around 4.4 seconds.',
         visualEvidence: 'Frames 3.1–4.4 s capture the approach and kick contact.',
         evidenceTimes: [3.6, 4.35],
         goalkeeperVisibility: 'visible',
@@ -227,7 +227,7 @@ const VERIFIED_CLIPS = [
         startSeconds: 4.4,
         endSeconds: 4.9,
         title: 'Shot and keeper dive camera-left',
-        description: 'The ball travels toward the camera-left side of goal as the goalkeeper lowers and dives camera-left with arms extended near the left post.',
+        description: 'The ball travels toward the camera-left side of the goal on camera-right as the goalkeeper lowers and dives camera-left with arms extended near the left post.',
         visualEvidence: 'Every decoded frame 4.4–4.9 s shows ball and goalkeeper converging near the camera-left post.',
         evidenceTimes: [4.55, 4.8],
         goalkeeperVisibility: 'visible',
@@ -534,16 +534,22 @@ export function validateAuthoredMoments(rawEvents, durationSeconds) {
       throw invalidMoment(`Moment ${index + 1} goalkeeperVisibility must be visible, not_visible, or uncertain.`);
     }
     if (goalkeeperVisibility === 'visible') {
-      if (typeof goalkeeperDescription !== 'string' || !goalkeeperDescription.trim()) {
-        throw invalidMoment(`Moment ${index + 1} requires goalkeeperDescription when visible.`);
+      if (typeof goalkeeperDescription !== 'string' || !goalkeeperDescription.trim() || goalkeeperDescription.trim().length > 250) {
+        throw invalidMoment(`Moment ${index + 1} requires a 1–250 character goalkeeperDescription when visible.`);
       }
-    } else if (goalkeeperDescription !== null && goalkeeperDescription !== '') {
+    } else if (goalkeeperDescription !== null && (typeof goalkeeperDescription !== 'string' || goalkeeperDescription.trim() !== '')) {
       throw invalidMoment(`Moment ${index + 1} must not include goalkeeperDescription unless visible.`);
     }
 
+    if (raw.uncertainty !== undefined && !Array.isArray(raw.uncertainty)) {
+      throw invalidMoment(`Moment ${index + 1} uncertainty must be an array.`);
+    }
     const uncertainty = Array.isArray(raw.uncertainty)
-      ? raw.uncertainty.map((item) => String(item).trim()).filter(Boolean).slice(0, 4)
+      ? raw.uncertainty.map((item) => String(item ?? '').trim()).filter(Boolean).slice(0, 4)
       : [];
+    if (uncertainty.some((item) => item.length > 250)) {
+      throw invalidMoment(`Moment ${index + 1} uncertainty entries must be at most 250 characters.`);
+    }
 
     previousStart = startSeconds;
     return {
@@ -603,5 +609,11 @@ export function toWebVtt(events, { kind = 'descriptions' } = {}) {
 
 /** Answer one of the three deterministic replay exploration questions for a clip moment. */
 export function answerClipQuestion(clip, kind, momentIndex) {
+  const event = clip?.events?.[momentIndex];
+  if (kind === 'unclear' && event && (!event.uncertainty || event.uncertainty.length === 0)) {
+    return clip.verificationStatus === 'verified_human'
+      ? 'No specific uncertainty was recorded for this human-reviewed moment.'
+      : 'No specific uncertainty was recorded for this session moment.';
+  }
   return replayAnswer(kind, clip, momentIndex);
 }

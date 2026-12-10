@@ -25,10 +25,16 @@ const STATIC_ASSETS = new Map([
   ['/styles.css', { file: resolve(PUBLIC_DIR, 'styles.css'), type: 'text/css; charset=utf-8' }],
 ]);
 
-function setSecurityHeaders(res) {
+function setSecurityHeaders(res, isHtml = false) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  if (isHtml) {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    );
+  }
 }
 
 function sendJson(res, status, payload) {
@@ -37,8 +43,8 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-function sendText(res, status, body, contentType) {
-  setSecurityHeaders(res);
+function sendText(res, status, body, contentType, isHtml = false) {
+  setSecurityHeaders(res, isHtml);
   res.writeHead(status, { 'Content-Type': contentType, 'Cache-Control': 'no-store' });
   res.end(body);
 }
@@ -136,7 +142,12 @@ async function serveMedia(req, res, clipId) {
       'Content-Type': 'video/mp4',
       'Cache-Control': 'no-store',
     });
-    createReadStream(absPath, { start: parsed.start, end: parsed.end }).pipe(res);
+    const stream = createReadStream(absPath, { start: parsed.start, end: parsed.end });
+    stream.on('error', () => {
+      if (!res.headersSent) sendJson(res, 500, { code: 'MEDIA_READ_ERROR', message: 'Unable to read video segment.' });
+      else res.destroy();
+    });
+    stream.pipe(res);
     return;
   }
 
@@ -150,7 +161,12 @@ async function serveMedia(req, res, clipId) {
     res.end();
     return;
   }
-  createReadStream(absPath).pipe(res);
+  const stream = createReadStream(absPath);
+  stream.on('error', () => {
+    if (!res.headersSent) sendJson(res, 500, { code: 'MEDIA_READ_ERROR', message: 'Unable to read video.' });
+    else res.destroy();
+  });
+  stream.pipe(res);
 }
 
 /** Create the local-only HTTP server for the accessible football replay prototype. */
@@ -175,7 +191,7 @@ export function createReplayServer() {
       if ((method === 'GET' || method === 'HEAD') && STATIC_ASSETS.has(path)) {
         const asset = STATIC_ASSETS.get(path);
         const content = await readFile(asset.file);
-        sendText(res, 200, method === 'HEAD' ? '' : content, asset.type);
+        sendText(res, 200, method === 'HEAD' ? '' : content, asset.type, asset.type.startsWith('text/html'));
         return;
       }
 
@@ -218,6 +234,13 @@ export function createReplayServer() {
         const momentIndex = Number.isInteger(body.momentIndex) ? body.momentIndex : 0;
         const kind = typeof body.kind === 'string' ? body.kind : '';
         sendJson(res, 200, { answer: answerClipQuestion(clip, kind, momentIndex) });
+        return;
+      }
+
+      if (method === 'POST' && path === '/api/validate-moments') {
+        const body = await readJsonBody(req);
+        const events = validateAuthoredMoments(body.events, Number(body.durationSeconds));
+        sendJson(res, 200, { events });
         return;
       }
 

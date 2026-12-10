@@ -40,12 +40,19 @@ test('catalog exposes all 6 verified samples with valid timelines and attributio
 test('getClipById returns null for unknown IDs and answers deterministic replay questions', () => {
   assert.equal(getClipById('does-not-exist'), null);
   const clip3 = getClipById('clip-003');
+  assert.match(clip3.overview, /approaches from camera-left/i);
+  assert.match(clip3.overview, /camera-left side of the goal/i);
   const gk = answerClipQuestion(clip3, 'goalkeeper', 2);
   assert.match(gk, /camera-left/i);
   const prev = answerClipQuestion(clip3, 'previous', 0);
   assert.match(prev, /no earlier/i);
   const unclear = answerClipQuestion(clip3, 'unclear', 2);
   assert.ok(unclear.length > 10);
+  const noUncClip = {
+    verificationStatus: 'verified_human',
+    events: [{ startSeconds: 0, endSeconds: 2, title: 'Setup', description: 'Ready.', goalkeeperVisibility: 'uncertain', goalkeeperDescription: null, uncertainty: [] }],
+  };
+  assert.match(answerClipQuestion(noUncClip, 'unclear', 0), /human-reviewed moment/i);
 });
 
 test('toWebVtt formats valid cues and sanitizes arrow/blank-line hazards', () => {
@@ -119,6 +126,23 @@ test('validateAuthoredMoments accepts valid cues and rejects invalid timestamps 
             description: 'Keeper stands near post.',
             goalkeeperVisibility: 'visible',
             goalkeeperDescription: '',
+          },
+        ],
+        10
+      ),
+    { code: 'INVALID_MOMENT' }
+  );
+  assert.throws(
+    () =>
+      validateAuthoredMoments(
+        [
+          {
+            startSeconds: 0,
+            endSeconds: 2,
+            title: 'Bad keeper desc',
+            description: 'No keeper.',
+            goalkeeperVisibility: 'not_visible',
+            goalkeeperDescription: 'Keeper stands at post',
           },
         ],
         10

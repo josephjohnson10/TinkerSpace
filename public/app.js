@@ -1,23 +1,30 @@
 const elements = {
   clipSelect: document.getElementById('clip-select'),
+  reloadClipBtn: document.getElementById('reload-clip-btn'),
   localVideoInput: document.getElementById('local-video-input'),
   video: document.getElementById('clip-video'),
   descTrack: document.getElementById('track-descriptions'),
   chapTrack: document.getElementById('track-chapters'),
   statusPill: document.getElementById('clip-status-pill'),
+  statusBanner: document.getElementById('status-banner'),
   liveBox: document.getElementById('live-narration'),
   overview: document.getElementById('clip-overview'),
   warnings: document.getElementById('clip-warnings'),
+  momentsHeading: document.getElementById('moments-heading'),
   momentsList: document.getElementById('moments-list'),
   momentCount: document.getElementById('moment-count'),
   qaAnswer: document.getElementById('qa-answer'),
+  autoNarratePlayback: document.getElementById('auto-narrate-playback'),
   pauseForAd: document.getElementById('pause-for-ad'),
+  enableShortcuts: document.getElementById('enable-shortcuts'),
   speechRate: document.getElementById('speech-rate'),
   stopSpeechBtn: document.getElementById('stop-speech-btn'),
+  readOverviewBtn: document.getElementById('read-overview-btn'),
   prevBtn: document.getElementById('prev-moment-btn'),
   repeatBtn: document.getElementById('repeat-moment-btn'),
   nextBtn: document.getElementById('next-moment-btn'),
   playToggleBtn: document.getElementById('play-toggle-btn'),
+  exploreMomentsBtn: document.getElementById('explore-moments-btn'),
   footer: document.getElementById('provenance-footer'),
   authorForm: document.getElementById('author-form'),
   cueStart: document.getElementById('cue-start'),
@@ -31,6 +38,7 @@ const elements = {
   markEndBtn: document.getElementById('mark-end-btn'),
   exportVttBtn: document.getElementById('export-vtt-btn'),
   exportJsonBtn: document.getElementById('export-json-btn'),
+  importCuesBtn: document.getElementById('import-cues-btn'),
   importCuesInput: document.getElementById('import-cues-input'),
   authorFeedback: document.getElementById('author-feedback'),
 };
@@ -45,35 +53,59 @@ const state = {
   spokenCueIds: new Set(),
   lastCueTime: 0,
   pausedForSpeech: false,
+  speechSessionId: 0,
 };
+
+function announceStatus(message) {
+  if (elements.statusBanner) {
+    elements.statusBanner.textContent = message;
+  }
+}
 
 function narrationMode() {
   const checked = document.querySelector('input[name="narration-mode"]:checked');
   return checked ? checked.value : 'speech';
 }
 
-function stopSpeech({ resumeIfPaused = false } = {}) {
+function syncLiveRegions() {
+  const ariaValue = narrationMode() === 'aria' ? 'polite' : 'off';
+  elements.liveBox.setAttribute('aria-live', ariaValue);
+  elements.qaAnswer.setAttribute('aria-live', ariaValue);
+  if (narrationMode() !== 'speech') {
+    stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+  }
+}
+
+function stopSpeech({ pauseVideo = false, resumeIfPaused = false } = {}) {
+  state.speechSessionId += 1;
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
-  const shouldResume = resumeIfPaused && state.pausedForSpeech;
+  const shouldResume = !pauseVideo && resumeIfPaused && state.pausedForSpeech;
   state.pausedForSpeech = false;
-  if (shouldResume && elements.video.paused) {
+  if (pauseVideo && !elements.video.paused) {
+    elements.video.pause();
+  } else if (shouldResume && elements.video.paused) {
     elements.video.play().catch(() => {});
   }
 }
 
-function speakText(text, { pausePlayback = false } = {}) {
+function speakText(text, { pauseVideo = true, resumeAfterPlayback = false } = {}) {
   elements.liveBox.textContent = text;
   const mode = narrationMode();
-  if (mode !== 'speech' || !('speechSynthesis' in window)) {
+  if (mode !== 'speech') {
+    return;
+  }
+  if (!('speechSynthesis' in window)) {
+    announceStatus('Browser speech synthesis is unavailable; description text is shown on screen.');
     return;
   }
 
-  stopSpeech({ resumeIfPaused: false });
-  const shouldPauseAndResume = pausePlayback && elements.pauseForAd.checked && !elements.video.paused;
-  if (shouldPauseAndResume) {
-    state.pausedForSpeech = true;
+  stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+  const sessionId = ++state.speechSessionId;
+  const wasPlaying = !elements.video.paused;
+  if (pauseVideo && wasPlaying) {
+    state.pausedForSpeech = resumeAfterPlayback && elements.pauseForAd.checked;
     elements.video.pause();
   }
 
@@ -81,6 +113,7 @@ function speakText(text, { pausePlayback = false } = {}) {
   utterance.lang = 'en-US';
   utterance.rate = Number(elements.speechRate.value) || 1;
   utterance.onend = () => {
+    if (sessionId !== state.speechSessionId) return;
     const resume = state.pausedForSpeech;
     state.pausedForSpeech = false;
     if (resume && elements.video.paused) {
@@ -88,7 +121,9 @@ function speakText(text, { pausePlayback = false } = {}) {
     }
   };
   utterance.onerror = () => {
+    if (sessionId !== state.speechSessionId) return;
     state.pausedForSpeech = false;
+    announceStatus('Speech narration stopped or unavailable; readable text remains available.');
   };
   window.speechSynthesis.speak(utterance);
 }
@@ -197,6 +232,9 @@ function renderClip() {
       const unc = (ev.uncertainty || []).join(' ');
       note.textContent = `Goalkeeper: ${ev.goalkeeperVisibility}${unc ? ` · Uncertainty: ${unc}` : ''}`;
 
+      const actions = document.createElement('div');
+      actions.className = 'moment-actions';
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn moment-btn';
@@ -206,13 +244,53 @@ function renderClip() {
       }
       btn.addEventListener('click', () => jumpToMoment(index, { speak: true }));
 
-      li.append(meta, title, desc, note, btn);
+      const playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'btn btn-secondary';
+      playBtn.textContent = `Play Moment ${index + 1}`;
+      playBtn.addEventListener('click', () => playFromMoment(index));
+
+      actions.append(btn, playBtn);
+
+      if (clip.dirtyTracks || state.isLocalFile) {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'btn btn-secondary';
+        removeBtn.textContent = `Remove Moment ${index + 1}`;
+        removeBtn.addEventListener('click', () => removeMoment(index));
+        actions.append(removeBtn);
+      }
+
+      li.append(meta, title, desc, note, actions);
       elements.momentsList.appendChild(li);
     });
   }
 
   elements.footer.textContent = `${clip.sourceLabel || 'Local session'} · License: ${clip.licenseSummary || 'Local media'} · ${clip.attribution || ''}`;
   syncTracks();
+}
+
+function removeMoment(index) {
+  const events = state.activeClip?.events;
+  if (!events || index < 0 || index >= events.length) return;
+  const [removed] = events.splice(index, 1);
+  events.forEach((ev, i) => { ev.id = `moment-${i + 1}`; });
+  state.activeClip.dirtyTracks = true;
+  state.activeMomentIndex = events.length ? Math.min(index, events.length - 1) : -1;
+  announceStatus(`Removed moment "${removed.title}".`);
+  renderClip();
+}
+
+function playFromMoment(index) {
+  const ev = state.activeClip?.events?.[index];
+  if (!ev) return;
+  stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+  state.activeMomentIndex = index;
+  state.spokenCueIds.add(ev.id);
+  elements.video.currentTime = ev.startSeconds;
+  updateActiveCardHighlight();
+  elements.video.play().catch(() => {});
+  announceStatus(`Playing original video from moment ${index + 1}.`);
 }
 
 function updateActiveCardHighlight() {
@@ -242,7 +320,7 @@ function jumpToMoment(index, { speak = true } = {}) {
   elements.video.currentTime = ev.startSeconds;
   updateActiveCardHighlight();
   if (speak) {
-    speakText(describeMomentText(ev, index), { pausePlayback: false });
+    speakText(describeMomentText(ev, index), { pauseVideo: true, resumeAfterPlayback: false });
   }
 }
 
@@ -261,9 +339,10 @@ function localReplayAnswer(kind, clip, index) {
       : 'This view does not establish the goalkeeper’s position.';
   }
   if (kind === 'unclear') {
-    return event.uncertainty?.length
-      ? event.uncertainty.join(' ')
-      : 'No specific uncertainty was recorded; human verification is still advised.';
+    if (event.uncertainty?.length) return event.uncertainty.join(' ');
+    return clip.verificationStatus === 'verified_human'
+      ? 'No specific uncertainty was recorded for this human-reviewed moment.'
+      : 'No specific uncertainty was recorded for this session moment.';
   }
   return 'That question is not supported in this prototype.';
 }
@@ -274,26 +353,31 @@ async function askReplayQuestion(kind) {
   const index = state.activeMomentIndex >= 0 ? state.activeMomentIndex : 0;
 
   let answer;
-  if (!clip.events?.length) {
-    answer = 'No football moments exist for this clip.';
-  } else if (!state.isLocalFile && !clip.dirtyTracks) {
-    const res = await fetch(`/api/clips/${clip.id}/answer`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind, momentIndex: index }),
-    });
-    const data = await res.json();
-    answer = data.answer || 'Unable to answer question.';
-  } else {
+  try {
+    if (!clip.events?.length) {
+      answer = 'No football moments exist for this clip.';
+    } else if (!state.isLocalFile && !clip.dirtyTracks) {
+      const res = await fetch(`/api/clips/${encodeURIComponent(clip.id)}/answer`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind, momentIndex: index }),
+      });
+      if (!res.ok) throw new Error('Answer request failed');
+      const data = await res.json();
+      answer = data.answer || 'Unable to answer question.';
+    } else {
+      answer = localReplayAnswer(kind, clip, index);
+    }
+  } catch {
     answer = localReplayAnswer(kind, clip, index);
   }
 
   elements.qaAnswer.textContent = answer;
-  speakText(answer, { pausePlayback: false });
+  speakText(answer, { pauseVideo: true, resumeAfterPlayback: false });
 }
 
 async function loadBundledClip(id) {
-  stopSpeech({ resumeIfPaused: false });
+  stopSpeech({ pauseVideo: true, resumeIfPaused: false });
   if (state.localVideoUrl) {
     URL.revokeObjectURL(state.localVideoUrl);
     state.localVideoUrl = null;
@@ -302,16 +386,22 @@ async function loadBundledClip(id) {
   state.spokenCueIds.clear();
   state.activeMomentIndex = -1;
 
-  const res = await fetch(`/api/clips/${encodeURIComponent(id)}`);
-  const clip = await res.json();
-  state.activeClip = clip;
-  elements.video.src = clip.mediaUrl;
-  elements.qaAnswer.textContent = clip.events.length
-    ? 'Ready. Pick a moment or ask a question.'
-    : 'Non-football control clip: no football moments recorded.';
-  elements.liveBox.textContent = clip.overview;
-  if (clip.events.length) state.activeMomentIndex = 0;
-  renderClip();
+  try {
+    const res = await fetch(`/api/clips/${encodeURIComponent(id)}`);
+    if (!res.ok) throw new Error('Clip unavailable');
+    const clip = await res.json();
+    state.activeClip = clip;
+    elements.video.src = clip.mediaUrl;
+    elements.qaAnswer.textContent = clip.events.length
+      ? 'Ready. Pick a moment or ask a question.'
+      : 'Non-football control clip: no football moments recorded.';
+    elements.liveBox.textContent = clip.overview;
+    if (clip.events.length) state.activeMomentIndex = 0;
+    announceStatus(`Loaded ${clip.title} (${clip.events.length} moments).`);
+    renderClip();
+  } catch {
+    announceStatus('Unable to load the selected sample clip.');
+  }
 }
 
 function handleLocalMp4(file) {
@@ -394,12 +484,54 @@ function downloadText(filename, content, mime) {
 
 function bindEvents() {
   elements.clipSelect.addEventListener('change', (e) => loadBundledClip(e.target.value));
+  elements.reloadClipBtn.addEventListener('click', () => {
+    if (elements.clipSelect.value) loadBundledClip(elements.clipSelect.value);
+  });
   elements.localVideoInput.addEventListener('change', (e) => handleLocalMp4(e.target.files?.[0]));
-  elements.stopSpeechBtn.addEventListener('click', () => stopSpeech({ resumeIfPaused: true }));
+  elements.stopSpeechBtn.addEventListener('click', () => {
+    stopSpeech({ pauseVideo: true, resumeIfPaused: false });
+    announceStatus('Stopped speech and paused video.');
+  });
+  document.querySelectorAll('input[name="narration-mode"]').forEach((radio) => {
+    radio.addEventListener('change', syncLiveRegions);
+  });
+
+  elements.video.addEventListener('play', () => {
+    stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+  });
+  elements.video.addEventListener('error', () => {
+    stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+    const message = 'The selected video could not be decoded by this browser. Choose a playable H.264 MP4.';
+    elements.liveBox.textContent = message;
+    announceStatus(message);
+  });
+
+  elements.readOverviewBtn.addEventListener('click', () => {
+    if (!state.activeClip) return;
+    const warningText = (state.activeClip.warnings || []).length
+      ? ` Caveats: ${state.activeClip.warnings.join(' ')}`
+      : '';
+    const sourceText = state.activeClip.verificationStatus === 'verified_human'
+      ? 'Human-reviewed description.'
+      : 'Local session description.';
+    speakText(`${sourceText} ${state.activeClip.overview}${warningText}`, {
+      pauseVideo: true,
+      resumeAfterPlayback: false,
+    });
+  });
+
+  elements.exploreMomentsBtn.addEventListener('click', () => {
+    elements.momentsHeading.focus();
+    announceStatus('Moved focus to explorable moments.');
+  });
 
   elements.playToggleBtn.addEventListener('click', () => {
-    if (elements.video.paused) elements.video.play().catch(() => {});
-    else elements.video.pause();
+    if (elements.video.paused) {
+      stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+      elements.video.play().catch(() => {});
+    } else {
+      elements.video.pause();
+    }
   });
 
   elements.prevBtn.addEventListener('click', () => {
@@ -416,8 +548,8 @@ function bindEvents() {
   elements.repeatBtn.addEventListener('click', () => {
     const idx = state.activeMomentIndex >= 0 ? state.activeMomentIndex : 0;
     const ev = state.activeClip?.events?.[idx];
-    if (ev) speakText(describeMomentText(ev, idx), { pausePlayback: false });
-    else speakText(state.activeClip?.overview || 'No moment available.', { pausePlayback: false });
+    if (ev) speakText(describeMomentText(ev, idx), { pauseVideo: true, resumeAfterPlayback: false });
+    else speakText(state.activeClip?.overview || 'No moment available.', { pauseVideo: true, resumeAfterPlayback: false });
   });
 
   document.querySelectorAll('.qa-btn').forEach((btn) => {
@@ -435,10 +567,18 @@ function bindEvents() {
     if (idx >= 0 && idx !== state.activeMomentIndex) {
       state.activeMomentIndex = idx;
       updateActiveCardHighlight();
+      if (!elements.autoNarratePlayback?.checked) {
+        return;
+      }
       const ev = events[idx];
       if (!state.spokenCueIds.has(ev.id)) {
         state.spokenCueIds.add(ev.id);
-        speakText(describeMomentText(ev, idx), { pausePlayback: true });
+        const mode = narrationMode();
+        if (mode === 'speech') {
+          speakText(describeMomentText(ev, idx), { pauseVideo: true, resumeAfterPlayback: true });
+        } else if (mode === 'muted') {
+          elements.liveBox.textContent = describeMomentText(ev, idx);
+        }
       }
     }
   });
@@ -447,7 +587,9 @@ function bindEvents() {
     elements.cueStart.value = elements.video.currentTime.toFixed(2);
   });
   elements.markEndBtn.addEventListener('click', () => {
-    elements.cueEnd.value = Math.max(Number(elements.cueStart.value) + 0.5, elements.video.currentTime).toFixed(2);
+    const duration = Number(elements.video.duration) || state.activeClip?.durationSeconds || 600;
+    const candidate = Math.max(Number(elements.cueStart.value) + 0.5, elements.video.currentTime);
+    elements.cueEnd.value = Math.min(duration, candidate).toFixed(2);
   });
 
   elements.authorForm.addEventListener('submit', (e) => {
@@ -499,29 +641,37 @@ function bindEvents() {
   elements.exportVttBtn.addEventListener('click', async () => {
     if (!state.activeClip) return;
     const duration = Number(elements.video.duration) || state.activeClip.durationSeconds || 60;
-    const res = await fetch('/api/export-vtt', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        durationSeconds: duration,
-        kind: 'descriptions',
-        events: state.activeClip.events || [],
-      }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      elements.authorFeedback.textContent = err.message || 'Export failed.';
-      return;
+    try {
+      const res = await fetch('/api/export-vtt', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          durationSeconds: duration,
+          kind: 'descriptions',
+          events: state.activeClip.events || [],
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        elements.authorFeedback.textContent = err.message || 'Export failed.';
+        return;
+      }
+      const vtt = await res.text();
+      downloadText(`${state.activeClip.id || 'clip'}-descriptions.vtt`, vtt, 'text/vtt');
+      elements.authorFeedback.textContent = 'Exported validated WebVTT track.';
+    } catch {
+      elements.authorFeedback.textContent = 'Unable to export WebVTT right now.';
     }
-    const vtt = await res.text();
-    downloadText(`${state.activeClip.id || 'clip'}-descriptions.vtt`, vtt, 'text/vtt');
-    elements.authorFeedback.textContent = 'Exported validated WebVTT track.';
   });
 
   elements.exportJsonBtn.addEventListener('click', () => {
     if (!state.activeClip) return;
     downloadText(`${state.activeClip.id || 'clip'}-moments.json`, JSON.stringify(state.activeClip.events || [], null, 2), 'application/json');
     elements.authorFeedback.textContent = 'Exported moments JSON.';
+  });
+
+  elements.importCuesBtn.addEventListener('click', () => {
+    elements.importCuesInput.click();
   });
 
   elements.importCuesInput.addEventListener('change', async (e) => {
@@ -531,17 +681,38 @@ function bindEvents() {
     try {
       const imported = file.name.endsWith('.vtt') ? parseSimpleVtt(text) : JSON.parse(text);
       if (!Array.isArray(imported)) throw new Error('Expected an array of moments.');
-      state.activeClip.events = imported.map((ev, i) => ({ ...ev, id: `moment-${i + 1}` }));
+      const duration = Number(elements.video.duration) || state.activeClip.durationSeconds || 60;
+      const res = await fetch('/api/validate-moments', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ durationSeconds: duration, events: imported }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Invalid cues');
+      }
+      const validated = await res.json();
+      state.activeClip.events = validated.events;
       state.activeClip.dirtyTracks = true;
-      state.activeMomentIndex = imported.length ? 0 : -1;
-      elements.authorFeedback.textContent = `Imported ${imported.length} moments from ${file.name}.`;
+      state.activeMomentIndex = validated.events.length ? 0 : -1;
+      elements.authorFeedback.textContent = `Imported ${validated.events.length} validated moments from ${file.name}.`;
+      announceStatus(`Imported ${validated.events.length} moments.`);
       renderClip();
-    } catch {
-      elements.authorFeedback.textContent = `Could not parse ${file.name}.`;
+    } catch (error) {
+      elements.authorFeedback.textContent = error?.message || `Could not parse ${file.name}.`;
+    } finally {
+      e.target.value = '';
     }
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      stopSpeech({ pauseVideo: true, resumeIfPaused: false });
+      return;
+    }
+    if (!elements.enableShortcuts?.checked) {
+      return;
+    }
     const tag = e.target?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) {
       return;
@@ -559,8 +730,8 @@ function bindEvents() {
     } else if (key === 'r') {
       e.preventDefault();
       elements.repeatBtn.click();
-    } else if (key === 's' || e.key === 'Escape') {
-      stopSpeech({ resumeIfPaused: true });
+    } else if (key === 's') {
+      stopSpeech({ pauseVideo: true, resumeIfPaused: false });
     } else if (key === 'p') {
       e.preventDefault();
       askReplayQuestion('previous');
@@ -582,21 +753,27 @@ function bindEvents() {
 
 async function init() {
   bindEvents();
-  const res = await fetch('/api/clips');
-  const data = await res.json();
-  state.clips = data.clips || [];
+  syncLiveRegions();
+  try {
+    const res = await fetch('/api/clips');
+    if (!res.ok) throw new Error('Catalog unavailable');
+    const data = await res.json();
+    state.clips = data.clips || [];
 
-  for (const clip of state.clips) {
-    const opt = document.createElement('option');
-    opt.value = clip.id;
-    opt.textContent = `${clip.title} (${clip.durationSeconds.toFixed(1)}s · ${clip.momentCount} moments)`;
-    elements.clipSelect.appendChild(opt);
-  }
+    for (const clip of state.clips) {
+      const opt = document.createElement('option');
+      opt.value = clip.id;
+      opt.textContent = `${clip.title} (${clip.durationSeconds.toFixed(1)}s · ${clip.momentCount} moments)`;
+      elements.clipSelect.appendChild(opt);
+    }
 
-  const defaultClip = state.clips.find((c) => c.id === 'clip-003') || state.clips[0];
-  if (defaultClip) {
-    elements.clipSelect.value = defaultClip.id;
-    await loadBundledClip(defaultClip.id);
+    const defaultClip = state.clips.find((c) => c.id === 'clip-003') || state.clips[0];
+    if (defaultClip) {
+      elements.clipSelect.value = defaultClip.id;
+      await loadBundledClip(defaultClip.id);
+    }
+  } catch {
+    announceStatus('Unable to load the clip catalog from the local server.');
   }
 }
 

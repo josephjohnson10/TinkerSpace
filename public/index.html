@@ -33,7 +33,10 @@
       <div class="control-grid">
         <div class="field">
           <label for="clip-select">Verified sample clip</label>
-          <select id="clip-select"></select>
+          <div class="input-action">
+            <select id="clip-select"></select>
+            <button id="reload-clip-btn" type="button" class="btn btn-secondary">Load Sample</button>
+          </div>
         </div>
         <div class="field">
           <label for="local-video-input">Or load a local MP4 (stays in browser)</label>
@@ -60,8 +63,16 @@
 
         <div class="inline-options">
           <label class="checkbox-label">
+            <input id="auto-narrate-playback" type="checkbox" />
+            <span>Auto-narrate moments during playback</span>
+          </label>
+          <label class="checkbox-label">
             <input id="pause-for-ad" type="checkbox" checked />
-            <span>Pause video during built-in voice narration (Extended AD)</span>
+            <span>Pause video during auto-narration (Extended AD)</span>
+          </label>
+          <label class="checkbox-label">
+            <input id="enable-shortcuts" type="checkbox" />
+            <span>Enable single-key shortcuts (off by default for screen readers)</span>
           </label>
           <label class="rate-label" for="speech-rate">
             <span>Voice speed</span>
@@ -73,10 +84,13 @@
             </select>
           </label>
           <button id="stop-speech-btn" type="button" class="btn btn-secondary">
-            Stop Speech <kbd>S</kbd>
+            Stop Speech <kbd>Esc</kbd>
           </button>
         </div>
       </fieldset>
+      <p id="status-banner" class="status-banner" role="status" aria-live="polite" aria-atomic="true">
+        Ready.
+      </p>
     </section>
 
     <div class="main-grid">
@@ -94,13 +108,15 @@
         </div>
 
         <div class="transport-bar" role="group" aria-label="Moment navigation and speech">
-          <button id="prev-moment-btn" type="button" class="btn">Prev Moment <kbd>J</kbd></button>
-          <button id="repeat-moment-btn" type="button" class="btn btn-primary">Describe Current <kbd>R</kbd></button>
-          <button id="next-moment-btn" type="button" class="btn">Next Moment <kbd>N</kbd></button>
-          <button id="play-toggle-btn" type="button" class="btn btn-secondary">Play / Pause <kbd>K</kbd></button>
+          <button id="read-overview-btn" type="button" class="btn">Read Overview</button>
+          <button id="prev-moment-btn" type="button" class="btn">Prev Moment</button>
+          <button id="repeat-moment-btn" type="button" class="btn btn-primary">Describe Current</button>
+          <button id="next-moment-btn" type="button" class="btn">Next Moment</button>
+          <button id="play-toggle-btn" type="button" class="btn btn-secondary">Play / Pause</button>
+          <button id="explore-moments-btn" type="button" class="btn btn-secondary">Explore Moments</button>
         </div>
 
-        <div id="live-narration" class="live-box" role="status" aria-live="assertive" aria-atomic="true">
+        <div id="live-narration" class="live-box" role="status" aria-live="off" aria-atomic="true">
           Select a clip or moment to hear its description.
         </div>
 
@@ -113,23 +129,24 @@
         <section class="qa-card" aria-labelledby="qa-heading">
           <h3 id="qa-heading">Ask About the Active Moment</h3>
           <div class="qa-buttons" role="group" aria-label="Supported replay questions">
-            <button type="button" class="btn qa-btn" data-qa="previous">What happened earlier? <kbd>P</kbd></button>
-            <button type="button" class="btn qa-btn" data-qa="goalkeeper">Where is the goalkeeper? <kbd>G</kbd></button>
-            <button type="button" class="btn qa-btn" data-qa="unclear">What is unclear? <kbd>Q</kbd></button>
+            <button type="button" class="btn qa-btn" data-qa="previous">What happened earlier?</button>
+            <button type="button" class="btn qa-btn" data-qa="goalkeeper">Where is the goalkeeper?</button>
+            <button type="button" class="btn qa-btn" data-qa="unclear">What is unclear?</button>
           </div>
-          <p id="qa-answer" class="answer-box" aria-live="polite">Choose an analysed moment and ask a question.</p>
+          <p id="qa-answer" class="answer-box" aria-live="off">Choose an analysed moment and ask a question.</p>
         </section>
 
         <p class="shortcut-hint">
-          Shortcuts: <kbd>K</kbd> Play/Pause · <kbd>J</kbd>/<kbd>N</kbd> Prev/Next moment ·
+          <kbd>Esc</kbd> stops built-in speech anytime. Optional single-key shortcuts (when enabled above):
+          <kbd>K</kbd> Play/Pause · <kbd>J</kbd>/<kbd>N</kbd> Prev/Next moment ·
           <kbd>1</kbd>–<kbd>6</kbd> Jump to moment · <kbd>R</kbd> Repeat ·
-          <kbd>P</kbd>/<kbd>G</kbd>/<kbd>Q</kbd> Replay Q&amp;A · <kbd>S</kbd>/<kbd>Esc</kbd> Stop speech
+          <kbd>P</kbd>/<kbd>G</kbd>/<kbd>Q</kbd> Replay Q&amp;A · <kbd>S</kbd> Stop speech
         </p>
       </section>
 
       <aside class="panel moments-panel" aria-labelledby="moments-heading">
         <div class="panel-header">
-          <h2 id="moments-heading">4. Explorable Moments</h2>
+          <h2 id="moments-heading" tabindex="-1">4. Explorable Moments</h2>
           <span id="moment-count" class="muted">0 moments</span>
         </div>
         <ol id="moments-list" class="moments-list"></ol>
@@ -194,10 +211,8 @@
           <button type="submit" class="btn btn-primary">Add Moment to Timeline</button>
           <button id="export-vtt-btn" type="button" class="btn">Export WebVTT (.vtt)</button>
           <button id="export-json-btn" type="button" class="btn">Export JSON (.json)</button>
-          <label class="btn btn-secondary file-btn">
-            Import JSON/VTT
-            <input id="import-cues-input" type="file" accept=".json,.vtt" hidden />
-          </label>
+          <button id="import-cues-btn" type="button" class="btn btn-secondary">Import JSON / VTT</button>
+          <input id="import-cues-input" type="file" accept=".json,.vtt" hidden />
         </div>
         <p id="author-feedback" class="muted" aria-live="polite"></p>
       </form>

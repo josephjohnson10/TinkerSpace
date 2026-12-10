@@ -209,11 +209,32 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
+  min-height: 44px;
   background: var(--surface-alt);
   border: 1px solid var(--border);
   border-radius: 6px;
-  padding: 0.4rem 0.7rem;
+  padding: 0.45rem 0.75rem;
   cursor: pointer;
+}
+
+.status-banner {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.moment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+p,
+li,
+label,
+button,
+.site-footer {
+  overflow-wrap: anywhere;
 }
 
 .main-grid {

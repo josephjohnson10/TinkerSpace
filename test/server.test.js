@@ -20,9 +20,13 @@ test('serves accessible HTML UI and static assets', async () => {
   const res = await fetch(`${baseUrl}/`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') || '', /text\/html/);
+  assert.match(res.headers.get('content-security-policy') || '', /default-src 'self'/);
   const html = await res.text();
   assert.match(html, /Hear the Game/i);
-  assert.match(html, /aria-live/);
+  assert.match(html, /aria-live="off"/);
+  assert.doesNotMatch(html, /aria-live="assertive"/);
+  assert.match(html, /id="enable-shortcuts"/);
+  assert.match(html, /id="import-cues-btn"/);
 
   const jsRes = await fetch(`${baseUrl}/app.js`);
   assert.equal(jsRes.status, 200);
@@ -80,6 +84,19 @@ test('export-vtt validates authored moments and rejects invalid input', async ()
     }),
   });
   assert.equal(badRes.status, 400);
+
+  const valRes = await fetch(`${baseUrl}/api/validate-moments`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      durationSeconds: 10,
+      events: [{ startSeconds: 0.5, endSeconds: 2.5, title: 'Kick', description: 'Kick toward left post.' }],
+    }),
+  });
+  assert.equal(valRes.status, 200);
+  const valData = await valRes.json();
+  assert.equal(valData.events.length, 1);
+  assert.equal(valData.events[0].id, 'moment-1');
 });
 
 test('media route supports byte-range seeking and blocks unknown or traversal paths', async () => {
