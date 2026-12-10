@@ -17,6 +17,13 @@ An accessible football replay prototype for **Codex Community Hackathon — Koch
 
 > **Important Honesty & Scope Gate:** Auto-draft outputs remain marked **`unverified_ai`** (`outcome: "unknown"`), never claim goals/saves/misses, and still require human verification before blind-user release. Blind/low-vision user evaluation and live VoiceOver/NVDA testing remain open next steps.
 
+### Live Player Screenshots
+
+| Human-Reviewed Mode (`clip-003`) | Grounded Auto-Draft Mode (`clip-004`, unverified AI) |
+| :---: | :---: |
+| ![Live replay UI showing human-reviewed clip-003 with Goalkeeper Q&A](docs/screenshots/player-human-reviewed.png) | ![Live replay UI showing auto-draft clip-004 loaded from local pipeline](docs/screenshots/player-auto-draft.png) |
+| *Bundled verified recap with deterministic `Goalkeeper?` Q&A* | *Locally tracked (`4.9 s`) + Gemini grounded draft playback* |
+
 ---
 
 ## Quick Start (Offline Player — 2 Minutes)
@@ -107,6 +114,9 @@ Single-pass prompting on raw video (`npm run pilot`) failed our Milestone 1 gate
                                        ▼
                 Gemini (8 JPEGs + Measured dx/dy) ─▶ Direction Audit ─▶ Replay UI
 ```
+
+![Example Set-of-Mark annotated keyframe on clip-004 showing CAMERA-LEFT and CAMERA-RIGHT headers, numbered player tags P1-P12, and tracked BALL 0.60](docs/screenshots/set-of-mark-example.jpg)
+*Example Stage 2 `Set-of-Mark` frame (`clip-004` at `4.20 s`): explicit left/right orientation banners, on-pitch player tags (`P1`–`P12`), `[BALL 0.60]` lock, and off-pitch foreground spectators filtered out.*
 
 | Clip (Camera View) | Raw Video Result (`FEASIBILITY.md`, Round 2) | Grounded `Set-of-Mark` Result (`gemini-3.6-flash`, `--resolution medium`) |
 | :--- | :--- | :--- |
