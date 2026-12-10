@@ -11,79 +11,46 @@
 
   <header class="site-header">
     <div class="container header-bar">
-      <div>
-        <h1>Hear the Game <span class="badge badge-verified">Human-Reviewed</span></h1>
-        <p class="subtitle">Accessible football replay with verified timestamped descriptions.</p>
+      <div class="brand">
+        <h1>Hear the Game</h1>
+        <span id="clip-status-pill" class="badge badge-verified">Human-reviewed</span>
       </div>
-      <span id="clip-status-pill" class="badge">Loading…</span>
+      <button
+        id="coach-toggle-btn"
+        type="button"
+        class="btn btn-secondary"
+        aria-expanded="false"
+        aria-controls="coach-drawer"
+      >
+        Coach Tools
+      </button>
     </div>
   </header>
 
   <main class="container layout">
-    <section class="toolbar" aria-label="Clip and audio controls">
-      <div class="toolbar-row">
-        <div class="field clip-picker">
-          <label for="clip-select" class="sr-only">Choose clip</label>
-          <select id="clip-select"></select>
-        </div>
-
-        <label class="btn btn-secondary file-trigger">
-          Load Local MP4
-          <input id="local-video-input" type="file" accept="video/mp4,.mp4" hidden />
-        </label>
-
-        <button id="stop-speech-btn" type="button" class="btn btn-secondary">Stop Speech</button>
+    <section class="toolbar" aria-label="Clip and audio mode">
+      <div class="field clip-picker">
+        <label for="clip-select" class="sr-only">Choose verified clip</label>
+        <select id="clip-select"></select>
       </div>
 
-      <details class="settings-drawer">
-        <summary>Audio &amp; Accessibility Settings</summary>
-        <div class="settings-body">
-          <fieldset class="radio-group">
-            <legend>Output mode</legend>
-            <div class="radio-row" role="radiogroup" aria-label="Narration output mode">
-              <label class="radio-pill">
-                <input type="radio" name="narration-mode" value="speech" checked />
-                <span>Built-in Voice</span>
-              </label>
-              <label class="radio-pill">
-                <input type="radio" name="narration-mode" value="aria" />
-                <span>Screen Reader (ARIA)</span>
-              </label>
-              <label class="radio-pill">
-                <input type="radio" name="narration-mode" value="muted" />
-                <span>Text Only</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <div class="settings-options">
-            <label class="checkbox-label">
-              <input id="auto-narrate-playback" type="checkbox" />
-              <span>Auto-narrate on play</span>
-            </label>
-            <label class="checkbox-label">
-              <input id="pause-for-ad" type="checkbox" checked />
-              <span>Pause video while speaking</span>
-            </label>
-            <label class="checkbox-label">
-              <input id="enable-shortcuts" type="checkbox" />
-              <span>Single-key shortcuts (K, J/N, R, 1–6, P/G/Q, S)</span>
-            </label>
-            <label class="rate-label" for="speech-rate">
-              <span>Speed</span>
-              <select id="speech-rate">
-                <option value="0.9">0.9x</option>
-                <option value="1" selected>1.0x</option>
-                <option value="1.2">1.2x</option>
-                <option value="1.4">1.4x</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </details>
-
-      <p id="status-banner" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Ready.</p>
+      <div class="radio-row" role="radiogroup" aria-label="Narration mode">
+        <label class="radio-pill">
+          <input type="radio" name="narration-mode" value="speech" checked />
+          <span>Voice</span>
+        </label>
+        <label class="radio-pill">
+          <input type="radio" name="narration-mode" value="aria" />
+          <span>ARIA</span>
+        </label>
+        <label class="radio-pill">
+          <input type="radio" name="narration-mode" value="muted" />
+          <span>Text</span>
+        </label>
+      </div>
     </section>
+
+    <p id="status-banner" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Ready.</p>
 
     <div class="main-grid">
       <section id="player-section" class="panel player-panel" aria-labelledby="player-heading" tabindex="-1">
@@ -96,45 +63,51 @@
           </video>
         </div>
 
-        <div class="action-row" role="group" aria-label="Playback and description controls">
-          <button id="prev-moment-btn" type="button" class="btn">Prev</button>
+        <div class="action-row" role="group" aria-label="Moment playback and voice">
+          <button id="prev-moment-btn" type="button" class="btn btn-secondary">Prev</button>
           <button id="repeat-moment-btn" type="button" class="btn btn-primary">Describe</button>
-          <button id="next-moment-btn" type="button" class="btn">Next</button>
-          <button id="read-overview-btn" type="button" class="btn btn-secondary">Overview</button>
+          <button id="next-moment-btn" type="button" class="btn btn-secondary">Next</button>
+          <button id="stop-speech-btn" type="button" class="btn btn-secondary">Stop</button>
         </div>
 
-        <div id="live-narration" class="narration-box" role="status" aria-live="off" aria-atomic="true">
-          Select a moment to hear its description.
-        </div>
-
-        <section class="qa-section" aria-labelledby="qa-heading">
-          <h3 id="qa-heading">Ask about this moment</h3>
-          <div class="action-row" role="group" aria-label="Replay questions">
-            <button type="button" class="btn qa-btn" data-qa="previous">Earlier?</button>
-            <button type="button" class="btn qa-btn" data-qa="goalkeeper">Goalkeeper?</button>
-            <button type="button" class="btn qa-btn" data-qa="unclear">Unclear?</button>
+        <div class="readout-card">
+          <div class="readout-header">
+            <span class="readout-label">Description</span>
+            <button id="read-overview-btn" type="button" class="btn btn-link">Overview</button>
           </div>
-          <p id="qa-answer" class="answer-box" aria-live="off">Pick a moment and choose a question.</p>
-        </section>
-
-        <details class="overview-details">
-          <summary>Clip summary &amp; caveats</summary>
-          <p id="clip-overview" class="overview-text"></p>
+          <p id="live-narration" class="narration-text" role="status" aria-live="off" aria-atomic="true">
+            Select a moment to hear its description.
+          </p>
           <ul id="clip-warnings" class="warning-list"></ul>
-        </details>
+
+          <div class="qa-bar" role="group" aria-label="Ask about active moment">
+            <button type="button" class="btn btn-secondary qa-btn" data-qa="previous">Earlier?</button>
+            <button type="button" class="btn btn-secondary qa-btn" data-qa="goalkeeper">Goalkeeper?</button>
+            <button type="button" class="btn btn-secondary qa-btn" data-qa="unclear">Unclear?</button>
+          </div>
+          <p id="qa-answer" class="answer-text" aria-live="off" hidden></p>
+        </div>
       </section>
 
       <aside class="panel moments-panel" aria-labelledby="moments-heading">
         <div class="panel-header">
           <h2 id="moments-heading" tabindex="-1">Moments</h2>
-          <span id="moment-count" class="muted">0 moments</span>
+          <span id="moment-count" class="muted">0</span>
         </div>
         <ol id="moments-list" class="moments-list"></ol>
       </aside>
     </div>
 
-    <details id="author-panel" class="panel author-panel">
-      <summary>Coach Mode: Add or Export Cues</summary>
+    <section id="coach-drawer" class="panel coach-drawer" aria-labelledby="coach-heading" hidden>
+      <div class="panel-header">
+        <h2 id="coach-heading">Coach &amp; Local MP4 Tools</h2>
+        <div class="action-row">
+          <button id="local-video-btn" type="button" class="btn btn-secondary">Load Local MP4</button>
+          <input id="local-video-input" type="file" accept="video/mp4,.mp4" hidden />
+          <button id="reload-clip-btn" type="button" class="btn btn-secondary">Back to Sample</button>
+        </div>
+      </div>
+
       <form id="author-form" class="author-form">
         <div class="author-times">
           <div class="field">
@@ -184,14 +157,14 @@
 
         <div class="action-row">
           <button type="submit" class="btn btn-primary">Add Moment</button>
-          <button id="export-vtt-btn" type="button" class="btn">Export .vtt</button>
-          <button id="export-json-btn" type="button" class="btn">Export .json</button>
+          <button id="export-vtt-btn" type="button" class="btn btn-secondary">Export .vtt</button>
+          <button id="export-json-btn" type="button" class="btn btn-secondary">Export .json</button>
           <button id="import-cues-btn" type="button" class="btn btn-secondary">Import</button>
           <input id="import-cues-input" type="file" accept=".json,.vtt" hidden />
         </div>
         <p id="author-feedback" class="muted" aria-live="polite"></p>
       </form>
-    </details>
+    </section>
   </main>
 
   <footer class="container site-footer">

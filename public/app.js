@@ -1,22 +1,20 @@
 const elements = {
   clipSelect: document.getElementById('clip-select'),
+  coachToggleBtn: document.getElementById('coach-toggle-btn'),
+  coachDrawer: document.getElementById('coach-drawer'),
+  localVideoBtn: document.getElementById('local-video-btn'),
   localVideoInput: document.getElementById('local-video-input'),
+  reloadClipBtn: document.getElementById('reload-clip-btn'),
   video: document.getElementById('clip-video'),
   descTrack: document.getElementById('track-descriptions'),
   chapTrack: document.getElementById('track-chapters'),
   statusPill: document.getElementById('clip-status-pill'),
   statusBanner: document.getElementById('status-banner'),
   liveBox: document.getElementById('live-narration'),
-  overview: document.getElementById('clip-overview'),
   warnings: document.getElementById('clip-warnings'),
-  momentsHeading: document.getElementById('moments-heading'),
   momentsList: document.getElementById('moments-list'),
   momentCount: document.getElementById('moment-count'),
   qaAnswer: document.getElementById('qa-answer'),
-  autoNarratePlayback: document.getElementById('auto-narrate-playback'),
-  pauseForAd: document.getElementById('pause-for-ad'),
-  enableShortcuts: document.getElementById('enable-shortcuts'),
-  speechRate: document.getElementById('speech-rate'),
   stopSpeechBtn: document.getElementById('stop-speech-btn'),
   readOverviewBtn: document.getElementById('read-overview-btn'),
   prevBtn: document.getElementById('prev-moment-btn'),
@@ -47,16 +45,11 @@ const state = {
   isLocalFile: false,
   localVideoUrl: null,
   trackUrls: [],
-  spokenCueIds: new Set(),
-  lastCueTime: 0,
-  pausedForSpeech: false,
   speechSessionId: 0,
 };
 
 function announceStatus(message) {
-  if (elements.statusBanner) {
-    elements.statusBanner.textContent = message;
-  }
+  elements.statusBanner.textContent = message;
 }
 
 function narrationMode() {
@@ -69,28 +62,23 @@ function syncLiveRegions() {
   elements.liveBox.setAttribute('aria-live', ariaValue);
   elements.qaAnswer.setAttribute('aria-live', ariaValue);
   if (narrationMode() !== 'speech') {
-    stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+    stopSpeech({ pauseVideo: false });
   }
 }
 
-function stopSpeech({ pauseVideo = false, resumeIfPaused = false } = {}) {
+function stopSpeech({ pauseVideo = false } = {}) {
   state.speechSessionId += 1;
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
-  const shouldResume = !pauseVideo && resumeIfPaused && state.pausedForSpeech;
-  state.pausedForSpeech = false;
   if (pauseVideo && !elements.video.paused) {
     elements.video.pause();
-  } else if (shouldResume && elements.video.paused) {
-    elements.video.play().catch(() => {});
   }
 }
 
-function speakText(text, { pauseVideo = true, resumeAfterPlayback = false } = {}) {
+function speakText(text, { pauseVideo = true } = {}) {
   elements.liveBox.textContent = text;
-  const mode = narrationMode();
-  if (mode !== 'speech') {
+  if (narrationMode() !== 'speech') {
     return;
   }
   if (!('speechSynthesis' in window)) {
@@ -98,28 +86,15 @@ function speakText(text, { pauseVideo = true, resumeAfterPlayback = false } = {}
     return;
   }
 
-  stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+  stopSpeech({ pauseVideo });
   const sessionId = ++state.speechSessionId;
-  const wasPlaying = !elements.video.paused;
-  if (pauseVideo && wasPlaying) {
-    state.pausedForSpeech = resumeAfterPlayback && elements.pauseForAd.checked;
-    elements.video.pause();
-  }
-
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'en-US';
-  utterance.rate = Number(elements.speechRate.value) || 1;
   utterance.onend = () => {
     if (sessionId !== state.speechSessionId) return;
-    const resume = state.pausedForSpeech;
-    state.pausedForSpeech = false;
-    if (resume && elements.video.paused) {
-      elements.video.play().catch(() => {});
-    }
   };
   utterance.onerror = () => {
     if (sessionId !== state.speechSessionId) return;
-    state.pausedForSpeech = false;
     announceStatus('Speech narration stopped or unavailable; readable text remains available.');
   };
   window.speechSynthesis.speak(utterance);
@@ -180,12 +155,17 @@ function syncTracks() {
   }
 }
 
+function statusBadgeLabel(clip) {
+  if (clip.status === 'not_football') return 'Not football';
+  if (clip.verificationStatus === 'verified_human') return 'Human-reviewed';
+  return 'Local session';
+}
+
 function renderClip() {
   const clip = state.activeClip;
   if (!clip) return;
 
-  elements.statusPill.textContent = `${clip.status} · ${clip.verificationStatus}`;
-  elements.overview.textContent = clip.overview;
+  elements.statusPill.textContent = statusBadgeLabel(clip);
 
   elements.warnings.replaceChildren();
   for (const warning of clip.warnings || []) {
@@ -196,19 +176,28 @@ function renderClip() {
 
   elements.momentsList.replaceChildren();
   const events = clip.events || [];
-  elements.momentCount.textContent = `${events.length} moment${events.length === 1 ? '' : 's'}`;
+  elements.momentCount.textContent = String(events.length);
 
   if (events.length === 0) {
     const empty = document.createElement('li');
-    empty.className = 'moment-card';
-    empty.textContent = 'No football moments recorded for this clip. Use Coach / Volunteer Authoring below to add cues.';
+    empty.className = 'muted';
+    empty.textContent = clip.status === 'not_football'
+      ? 'Not football — no football moments recorded.'
+      : 'No moments recorded yet.';
     elements.momentsList.appendChild(empty);
   } else {
     events.forEach((ev, index) => {
       const li = document.createElement('li');
-      li.className = `moment-card${index === state.activeMomentIndex ? ' is-active' : ''}`;
+      li.className = 'moment-row';
 
-      const meta = document.createElement('div');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'moment-item-btn';
+      if (index === state.activeMomentIndex) {
+        btn.setAttribute('aria-current', 'true');
+      }
+
+      const meta = document.createElement('span');
       meta.className = 'moment-meta';
       const labelSpan = document.createElement('span');
       labelSpan.textContent = `Moment ${index + 1}`;
@@ -216,43 +205,32 @@ function renderClip() {
       timeSpan.textContent = `${formatSeconds(ev.startSeconds)} – ${formatSeconds(ev.endSeconds)}`;
       meta.append(labelSpan, timeSpan);
 
-      const title = document.createElement('h3');
+      const title = document.createElement('span');
       title.className = 'moment-title';
       title.textContent = ev.title;
 
-      const desc = document.createElement('p');
+      const desc = document.createElement('span');
       desc.className = 'moment-desc';
       desc.textContent = ev.description;
 
-      const actions = document.createElement('div');
-      actions.className = 'moment-actions';
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn moment-btn';
-      btn.textContent = `Jump & Describe (${index + 1})`;
-      if (index === state.activeMomentIndex) {
-        btn.setAttribute('aria-current', 'true');
-      }
+      btn.append(meta, title, desc);
       btn.addEventListener('click', () => jumpToMoment(index, { speak: true }));
+      li.append(btn);
 
-      actions.append(btn);
-
-      if (clip.dirtyTracks || state.isLocalFile) {
+      if ((clip.dirtyTracks || state.isLocalFile) && !elements.coachDrawer.hidden) {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'btn btn-secondary';
-        removeBtn.textContent = `Remove`;
+        removeBtn.textContent = `Remove Moment ${index + 1}`;
         removeBtn.addEventListener('click', () => removeMoment(index));
-        actions.append(removeBtn);
+        li.append(removeBtn);
       }
 
-      li.append(meta, title, desc, actions);
       elements.momentsList.appendChild(li);
     });
   }
 
-  elements.footer.textContent = `${clip.sourceLabel || 'Local session'} · License: ${clip.licenseSummary || 'Local media'} · ${clip.attribution || ''}`;
+  elements.footer.textContent = `${clip.sourceLabel || 'Local session'} · ${clip.licenseSummary || 'Local media'}${clip.attribution ? ` · ${clip.attribution}` : ''}`;
   syncTracks();
 }
 
@@ -263,20 +241,15 @@ function removeMoment(index) {
   events.forEach((ev, i) => { ev.id = `moment-${i + 1}`; });
   state.activeClip.dirtyTracks = true;
   state.activeMomentIndex = events.length ? Math.min(index, events.length - 1) : -1;
-  announceStatus(`Removed moment "${removed.title}".`);
+  announceStatus(`Removed "${removed.title}".`);
   renderClip();
 }
 
 function updateActiveCardHighlight() {
-  const cards = elements.momentsList.querySelectorAll('.moment-card');
-  cards.forEach((card, index) => {
-    const isActive = index === state.activeMomentIndex;
-    card.classList.toggle('is-active', isActive);
-    const btn = card.querySelector('.moment-btn');
-    if (btn) {
-      if (isActive) btn.setAttribute('aria-current', 'true');
-      else btn.removeAttribute('aria-current');
-    }
+  const buttons = elements.momentsList.querySelectorAll('.moment-item-btn');
+  buttons.forEach((btn, index) => {
+    if (index === state.activeMomentIndex) btn.setAttribute('aria-current', 'true');
+    else btn.removeAttribute('aria-current');
   });
 }
 
@@ -290,21 +263,20 @@ function jumpToMoment(index, { speak = true } = {}) {
   if (!events.length || index < 0 || index >= events.length) return;
   state.activeMomentIndex = index;
   const ev = events[index];
-  state.spokenCueIds.add(ev.id);
   elements.video.currentTime = ev.startSeconds;
   updateActiveCardHighlight();
   if (speak) {
-    speakText(describeMomentText(ev, index), { pauseVideo: true, resumeAfterPlayback: false });
+    speakText(describeMomentText(ev, index), { pauseVideo: true });
   }
 }
 
 function localReplayAnswer(kind, clip, index) {
   const event = clip?.events?.[index];
-  if (!event) return 'Choose an analysed moment first.';
+  if (!event) return 'Choose a moment first.';
   if (kind === 'previous') {
     const previous = clip.events[index - 1];
     return previous
-      ? `Previous analysed moment, approximately ${previous.startSeconds.toFixed(1)} seconds. ${previous.description} ${(previous.uncertainty || []).join(' ')} Unanalysed action may occur between moments.`
+      ? `Previous moment, ${previous.startSeconds.toFixed(1)}s: ${previous.description} ${(previous.uncertainty || []).join(' ')}`
       : 'There is no earlier analysed moment in this clip.';
   }
   if (kind === 'goalkeeper') {
@@ -346,18 +318,20 @@ async function askReplayQuestion(kind) {
     answer = localReplayAnswer(kind, clip, index);
   }
 
+  elements.qaAnswer.hidden = false;
   elements.qaAnswer.textContent = answer;
-  speakText(answer, { pauseVideo: true, resumeAfterPlayback: false });
+  if (narrationMode() === 'speech') {
+    speakText(answer, { pauseVideo: true });
+  }
 }
 
 async function loadBundledClip(id) {
-  stopSpeech({ pauseVideo: true, resumeIfPaused: false });
+  stopSpeech({ pauseVideo: true });
   if (state.localVideoUrl) {
     URL.revokeObjectURL(state.localVideoUrl);
     state.localVideoUrl = null;
   }
   state.isLocalFile = false;
-  state.spokenCueIds.clear();
   state.activeMomentIndex = -1;
 
   try {
@@ -366,9 +340,8 @@ async function loadBundledClip(id) {
     const clip = await res.json();
     state.activeClip = clip;
     elements.video.src = clip.mediaUrl;
-    elements.qaAnswer.textContent = clip.events.length
-      ? 'Ready. Pick a moment or ask a question.'
-      : 'Non-football control clip: no football moments recorded.';
+    elements.qaAnswer.hidden = true;
+    elements.qaAnswer.textContent = '';
     elements.liveBox.textContent = clip.overview;
     if (clip.events.length) state.activeMomentIndex = 0;
     announceStatus(`Loaded ${clip.title} (${clip.events.length} moments).`);
@@ -380,14 +353,13 @@ async function loadBundledClip(id) {
 
 function handleLocalMp4(file) {
   if (!file) return;
-  stopSpeech({ resumeIfPaused: false });
+  stopSpeech({ pauseVideo: true });
   if (state.localVideoUrl) {
     URL.revokeObjectURL(state.localVideoUrl);
   }
   const objectUrl = URL.createObjectURL(file);
   state.localVideoUrl = objectUrl;
   state.isLocalFile = true;
-  state.spokenCueIds.clear();
   state.activeMomentIndex = -1;
   state.activeClip = {
     id: 'local-upload',
@@ -398,8 +370,8 @@ function handleLocalMp4(file) {
     sourceLabel: `Local browser file (${file.name}, never uploaded)`,
     licenseSummary: 'User-supplied local file',
     attribution: 'Local playback only.',
-    overview: `Loaded local MP4 "${file.name}". Open Coach / Volunteer Cue Authoring below to mark moments or import a .vtt/.json file.`,
-    warnings: ['No moments authored yet for this local MP4.'],
+    overview: `Loaded local MP4 "${file.name}". Use Coach Tools to add or import moments.`,
+    warnings: [],
     events: [],
     dirtyTracks: true,
   };
@@ -409,7 +381,10 @@ function handleLocalMp4(file) {
       state.activeClip.durationSeconds = Number(elements.video.duration) || 30;
     }
   };
+  elements.qaAnswer.hidden = true;
+  elements.qaAnswer.textContent = '';
   elements.liveBox.textContent = state.activeClip.overview;
+  announceStatus(`Loaded local file ${file.name}.`);
   renderClip();
 }
 
@@ -458,23 +433,48 @@ function downloadText(filename, content, mime) {
 
 function bindEvents() {
   elements.clipSelect.addEventListener('change', (e) => loadBundledClip(e.target.value));
-  elements.localVideoInput.addEventListener('change', (e) => handleLocalMp4(e.target.files?.[0]));
+  elements.reloadClipBtn.addEventListener('click', () => {
+    if (elements.clipSelect.value) loadBundledClip(elements.clipSelect.value);
+  });
+
+  elements.coachToggleBtn.addEventListener('click', () => {
+    const nextOpen = elements.coachDrawer.hidden;
+    elements.coachDrawer.hidden = !nextOpen;
+    elements.coachToggleBtn.setAttribute('aria-expanded', String(nextOpen));
+    renderClip();
+  });
+
+  elements.localVideoBtn.addEventListener('click', () => elements.localVideoInput.click());
+  elements.localVideoInput.addEventListener('change', (e) => {
+    handleLocalMp4(e.target.files?.[0]);
+    e.target.value = '';
+  });
+
   elements.stopSpeechBtn.addEventListener('click', () => {
-    stopSpeech({ pauseVideo: true, resumeIfPaused: false });
-    announceStatus('Stopped speech and paused video.');
+    stopSpeech({ pauseVideo: true });
+    announceStatus('Speech stopped and video paused.');
   });
   document.querySelectorAll('input[name="narration-mode"]').forEach((radio) => {
     radio.addEventListener('change', syncLiveRegions);
   });
 
   elements.video.addEventListener('play', () => {
-    stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+    stopSpeech({ pauseVideo: false });
   });
   elements.video.addEventListener('error', () => {
-    stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+    stopSpeech({ pauseVideo: false });
     const message = 'The selected video could not be decoded by this browser. Choose a playable H.264 MP4.';
     elements.liveBox.textContent = message;
     announceStatus(message);
+  });
+  elements.video.addEventListener('timeupdate', () => {
+    const t = elements.video.currentTime;
+    const events = state.activeClip?.events || [];
+    const idx = events.findIndex((ev) => t >= ev.startSeconds && t < ev.endSeconds);
+    if (idx >= 0 && idx !== state.activeMomentIndex) {
+      state.activeMomentIndex = idx;
+      updateActiveCardHighlight();
+    }
   });
 
   elements.readOverviewBtn.addEventListener('click', () => {
@@ -482,13 +482,7 @@ function bindEvents() {
     const warningText = (state.activeClip.warnings || []).length
       ? ` Caveats: ${state.activeClip.warnings.join(' ')}`
       : '';
-    const sourceText = state.activeClip.verificationStatus === 'verified_human'
-      ? 'Human-reviewed description.'
-      : 'Local session description.';
-    speakText(`${sourceText} ${state.activeClip.overview}${warningText}`, {
-      pauseVideo: true,
-      resumeAfterPlayback: false,
-    });
+    speakText(`${state.activeClip.overview}${warningText}`, { pauseVideo: true });
   });
 
   elements.prevBtn.addEventListener('click', () => {
@@ -505,39 +499,12 @@ function bindEvents() {
   elements.repeatBtn.addEventListener('click', () => {
     const idx = state.activeMomentIndex >= 0 ? state.activeMomentIndex : 0;
     const ev = state.activeClip?.events?.[idx];
-    if (ev) speakText(describeMomentText(ev, idx), { pauseVideo: true, resumeAfterPlayback: false });
-    else speakText(state.activeClip?.overview || 'No moment available.', { pauseVideo: true, resumeAfterPlayback: false });
+    if (ev) speakText(describeMomentText(ev, idx), { pauseVideo: true });
+    else speakText(state.activeClip?.overview || 'No moment available.', { pauseVideo: true });
   });
 
   document.querySelectorAll('.qa-btn').forEach((btn) => {
     btn.addEventListener('click', () => askReplayQuestion(btn.dataset.qa));
-  });
-
-  elements.video.addEventListener('timeupdate', () => {
-    const t = elements.video.currentTime;
-    if (t < state.lastCueTime - 0.5) {
-      state.spokenCueIds.clear();
-    }
-    state.lastCueTime = t;
-    const events = state.activeClip?.events || [];
-    const idx = events.findIndex((ev) => t >= ev.startSeconds && t < ev.endSeconds);
-    if (idx >= 0 && idx !== state.activeMomentIndex) {
-      state.activeMomentIndex = idx;
-      updateActiveCardHighlight();
-      if (!elements.autoNarratePlayback?.checked) {
-        return;
-      }
-      const ev = events[idx];
-      if (!state.spokenCueIds.has(ev.id)) {
-        state.spokenCueIds.add(ev.id);
-        const mode = narrationMode();
-        if (mode === 'speech') {
-          speakText(describeMomentText(ev, idx), { pauseVideo: true, resumeAfterPlayback: true });
-        } else if (mode === 'muted') {
-          elements.liveBox.textContent = describeMomentText(ev, idx);
-        }
-      }
-    }
   });
 
   elements.markStartBtn.addEventListener('click', () => {
@@ -627,10 +594,7 @@ function bindEvents() {
     elements.authorFeedback.textContent = 'Exported moments JSON.';
   });
 
-  elements.importCuesBtn.addEventListener('click', () => {
-    elements.importCuesInput.click();
-  });
-
+  elements.importCuesBtn.addEventListener('click', () => elements.importCuesInput.click());
   elements.importCuesInput.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file || !state.activeClip) return;
@@ -664,51 +628,8 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      stopSpeech({ pauseVideo: true, resumeIfPaused: false });
-      return;
-    }
-    if (!elements.enableShortcuts?.checked) {
-      return;
-    }
-    const tag = e.target?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) {
-      return;
-    }
-    const key = e.key.toLowerCase();
-    if (key === 'k') {
-      e.preventDefault();
-      if (elements.video.paused) {
-        stopSpeech({ pauseVideo: false, resumeIfPaused: false });
-        elements.video.play().catch(() => {});
-      } else {
-        elements.video.pause();
-      }
-    } else if (key === 'j') {
-      e.preventDefault();
-      elements.prevBtn.click();
-    } else if (key === 'n') {
-      e.preventDefault();
-      elements.nextBtn.click();
-    } else if (key === 'r') {
-      e.preventDefault();
-      elements.repeatBtn.click();
-    } else if (key === 's') {
-      stopSpeech({ pauseVideo: true, resumeIfPaused: false });
-    } else if (key === 'p') {
-      e.preventDefault();
-      askReplayQuestion('previous');
-    } else if (key === 'g') {
-      e.preventDefault();
-      askReplayQuestion('goalkeeper');
-    } else if (key === 'q') {
-      e.preventDefault();
-      askReplayQuestion('unclear');
-    } else if (/^[1-6]$/u.test(key)) {
-      const idx = Number(key) - 1;
-      if (state.activeClip?.events?.[idx]) {
-        e.preventDefault();
-        jumpToMoment(idx, { speak: true });
-      }
+      stopSpeech({ pauseVideo: true });
+      announceStatus('Speech stopped and video paused.');
     }
   });
 }

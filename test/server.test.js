@@ -25,7 +25,8 @@ test('serves accessible HTML UI and static assets', async () => {
   assert.match(html, /Hear the Game/i);
   assert.match(html, /aria-live="off"/);
   assert.doesNotMatch(html, /aria-live="assertive"/);
-  assert.match(html, /id="enable-shortcuts"/);
+  assert.match(html, /id="coach-toggle-btn"/);
+  assert.match(html, /id="local-video-btn"/);
   assert.match(html, /id="import-cues-btn"/);
 
   const jsRes = await fetch(`${baseUrl}/app.js`);
