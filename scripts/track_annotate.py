@@ -426,14 +426,14 @@ def link_ball_trajectory(
         prev = selected[last_idx]
         assert prev is not None
 
-        if dt <= 0.45:
+        if dt <= 0.60:
             max_dist = max(0.06, min(0.24, 1.15 * dt))
             near = []
             for d in cands:
                 dist = math.hypot(d.cx - prev.cx, d.cy - prev.cy)
                 if dist > max_dist:
                     continue
-                # Prevent weak or medium off-spot detections from pulling away from a strong stationary anchor
+                # Prevent weak or medium off-spot detections from pulling away from a strong anchor
                 if dist > 0.10 and prev.conf >= 0.55 and d.conf < 0.52:
                     continue
                 near.append((dist, d))
@@ -443,15 +443,18 @@ def link_ball_trajectory(
                 selected[i] = near[0][1]
                 last_idx = i
                 continue
+            # Do not fall through on short gaps when a candidate jump was rejected
+            if dt < 0.60:
+                continue
 
-        # Re-acquire high-confidence track if broken across >= 0.5s occlusion
+        # Re-acquire high-confidence track only after a genuine >= 0.6s gap or strong >= 0.62 hit
         best = max(cands, key=lambda d: d.conf)
         has_neighbor = any(
-            math.hypot(d.cx - best.cx, d.cy - best.cy) < 0.22
+            math.hypot(d.cx - best.cx, d.cy - best.cy) < 0.18
             for j in range(i + 1, min(n, i + 4))
             for d in candidates_per_frame[j]
         )
-        if best.conf >= 0.48 or (best.conf >= 0.34 and has_neighbor):
+        if best.conf >= 0.62 or (best.conf >= 0.48 and has_neighbor):
             selected[i] = best
             last_idx = i
 
@@ -501,6 +504,15 @@ def link_ball_trajectory(
         assert d0 is not None and d1 is not None
         dx = d1.cx - d0.cx
         confs = [selected[k].conf for k in seg if selected[k] is not None]
+        mean_conf = float(np.mean(confs))
+        # Measure path smoothness to reject erratic noise jumps masquerading as ball motion
+        step_total = sum(
+            math.hypot(selected[b].cx - selected[a].cx, selected[b].cy - selected[a].cy)
+            for a, b in zip(seg, seg[1:])
+        )
+        net_disp = math.hypot(d1.cx - d0.cx, d1.cy - d0.cy)
+        if net_disp >= 0.08 and step_total > 2.2 * net_disp and mean_conf < 0.62:
+            continue
         sources = sorted({selected[k].source for k in seg if selected[k] is not None})
         segments.append({
             "startSec": round(times[i0], 2),
@@ -512,7 +524,7 @@ def link_ball_trajectory(
             "endY": round(d1.cy, 3),
             "dxNorm": round(dx, 3),
             "screenDirection": direction_label(dx, threshold=0.03),
-            "meanConf": round(float(np.mean(confs)), 3),
+            "meanConf": round(mean_conf, 3),
             "sources": sources,
         })
 
