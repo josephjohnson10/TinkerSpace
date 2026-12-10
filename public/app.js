@@ -15,42 +15,128 @@ const elements = {
   footer: document.getElementById('provenance-footer'),
 };
 
+const INTER_MOMENT_DELAY_MS = 450;
+
 const state = {
   activeClip: null,
   // -1 means Overview; 0..N-1 means Moment index.
   cursor: -1,
   lastSpokenTarget: 'readout',
   speechSessionId: 0,
+  isReadingFlow: false,
+  isSpeaking: false,
+  flowTimerId: null,
+  activeUtterance: null,
 };
 
-function stopAudio({ pauseVideo = true } = {}) {
+function syncAriaLive() {
+  // Suppress polite live updates during app narration or active video playback so
+  // screen readers do not talk over browser TTS or match audio.
+  const mode = state.isSpeaking || !elements.video.paused ? 'off' : 'polite';
+  elements.readoutText.setAttribute('aria-live', mode);
+  elements.qaAnswer.setAttribute('aria-live', mode);
+}
+
+function updateSpeechLabels() {
+  elements.readBtn.textContent = state.isSpeaking ? 'Pause Reading' : 'Read Aloud';
+}
+
+function stopAudio({ pauseVideo = true, keepFlow = false } = {}) {
   state.speechSessionId += 1;
+  if (state.flowTimerId !== null) {
+    clearTimeout(state.flowTimerId);
+    state.flowTimerId = null;
+  }
+  state.activeUtterance = null;
   if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
+    if (synth.speaking || synth.pending || synth.paused) {
+      synth.cancel();
+    }
+  }
+  if (!keepFlow) {
+    state.isReadingFlow = false;
+    state.isSpeaking = false;
   }
   if (pauseVideo && !elements.video.paused) {
     elements.video.pause();
   }
+  syncAriaLive();
   updatePlayLabel();
+  updateSpeechLabels();
 }
 
-function speakText(text) {
+function speakUtterance(text, { continuous = false } = {}) {
   if (!('speechSynthesis' in window)) {
+    stopAudio({ pauseVideo: true });
     elements.readoutNote.hidden = false;
     elements.readoutNote.textContent = 'Browser voice is unavailable; readable text remains on screen.';
     return;
   }
-  stopAudio({ pauseVideo: true });
+  if (!text) return;
+
+  const synth = window.speechSynthesis;
+  const hadActiveSpeech = Boolean(synth.speaking || synth.pending || synth.paused);
+  stopAudio({ pauseVideo: true, keepFlow: true });
+  state.isReadingFlow = continuous;
+  state.isSpeaking = true;
+  syncAriaLive();
+  updateSpeechLabels();
+
   const sessionId = ++state.speechSessionId;
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = 'en-US';
+  state.activeUtterance = utterance;
+
   utterance.onend = () => {
     if (sessionId !== state.speechSessionId) return;
+    state.activeUtterance = null;
+
+    const events = state.activeClip?.events || [];
+    if (continuous && state.isReadingFlow && state.cursor < events.length - 1) {
+      const nextIndex = state.cursor + 1;
+      state.flowTimerId = setTimeout(() => {
+        if (sessionId !== state.speechSessionId || !state.isReadingFlow) return;
+        state.flowTimerId = null;
+        setCursor(nextIndex, { continueReading: true });
+      }, INTER_MOMENT_DELAY_MS);
+      return;
+    }
+
+    state.isReadingFlow = false;
+    state.isSpeaking = false;
+    syncAriaLive();
+    updateSpeechLabels();
   };
-  utterance.onerror = () => {
+
+  utterance.onerror = (event) => {
     if (sessionId !== state.speechSessionId) return;
+    state.activeUtterance = null;
+    state.isReadingFlow = false;
+    state.isSpeaking = false;
+    syncAriaLive();
+    updateSpeechLabels();
+    if (event?.error && event.error !== 'canceled' && event.error !== 'interrupted') {
+      elements.readoutNote.hidden = false;
+      elements.readoutNote.textContent = 'Browser voice could not play; readable text remains on screen.';
+    }
   };
-  window.speechSynthesis.speak(utterance);
+
+  const dispatchSpeech = () => {
+    if (sessionId !== state.speechSessionId) return;
+    if (synth.paused) synth.resume();
+    synth.speak(utterance);
+  };
+
+  if (hadActiveSpeech) {
+    // Give Chromium a tick after cancel() before queueing the interrupting utterance.
+    state.flowTimerId = setTimeout(() => {
+      state.flowTimerId = null;
+      dispatchSpeech();
+    }, 40);
+  } else {
+    dispatchSpeech();
+  }
 }
 
 function updatePlayLabel() {
@@ -65,7 +151,7 @@ function currentSpeechText() {
   }
   if (state.cursor < 0) {
     const warnings = (clip.warnings || []).join(' ');
-    return warnings ? `${clip.overview} Caveat: ${warnings}` : clip.overview;
+    return `Overview. ${clip.overview}${warnings ? ` Caveat: ${warnings}` : ''}`;
   }
   const ev = clip.events[state.cursor];
   const unc = (ev.uncertainty || []).join(' ');
@@ -105,12 +191,16 @@ function renderView() {
   elements.footer.textContent = `${clip.sourceLabel} · ${clip.licenseSummary} · ${clip.attribution}`;
 }
 
-function setCursor(nextCursor) {
-  stopAudio({ pauseVideo: true });
-  state.cursor = nextCursor;
+function clearAnswer() {
   state.lastSpokenTarget = 'readout';
   elements.qaAnswer.hidden = true;
   elements.qaAnswer.textContent = '';
+}
+
+function setCursor(nextCursor, { continueReading = false } = {}) {
+  stopAudio({ pauseVideo: true, keepFlow: continueReading });
+  state.cursor = nextCursor;
+  clearAnswer();
 
   const clip = state.activeClip;
   if (clip && nextCursor >= 0 && clip.events[nextCursor]) {
@@ -119,25 +209,46 @@ function setCursor(nextCursor) {
     elements.video.currentTime = 0;
   }
   renderView();
+
+  if (continueReading) {
+    speakUtterance(currentSpeechText(), { continuous: true });
+  }
 }
 
 async function askQuestion(kind) {
   const clip = state.activeClip;
   if (!clip || state.cursor < 0) return;
+  const speakAnswer = state.isReadingFlow || state.isSpeaking;
+  if (speakAnswer) {
+    stopAudio({ pauseVideo: true });
+  }
+  const expectedClipId = clip.id;
+  const expectedMoment = state.cursor;
   try {
     const res = await fetch(`/api/clips/${encodeURIComponent(clip.id)}/answer`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind, momentIndex: state.cursor }),
+      body: JSON.stringify({ kind, momentIndex: expectedMoment }),
     });
     if (!res.ok) throw new Error('Question failed');
     const data = await res.json();
-    state.lastSpokenTarget = 'answer';
+    if (state.activeClip?.id !== expectedClipId || state.cursor !== expectedMoment) return;
     elements.qaAnswer.hidden = false;
     elements.qaAnswer.textContent = data.answer;
+    if (speakAnswer) {
+      state.lastSpokenTarget = 'readout';
+      speakUtterance(data.answer, { continuous: false });
+    } else {
+      state.lastSpokenTarget = 'answer';
+    }
   } catch {
+    if (state.activeClip?.id !== expectedClipId || state.cursor !== expectedMoment) return;
     elements.qaAnswer.hidden = false;
     elements.qaAnswer.textContent = 'Unable to load the answer right now.';
+    if (speakAnswer) {
+      state.lastSpokenTarget = 'readout';
+      speakUtterance(elements.qaAnswer.textContent, { continuous: false });
+    }
   }
 }
 
@@ -149,9 +260,7 @@ async function loadClip(id) {
     const clip = await res.json();
     state.activeClip = clip;
     state.cursor = -1;
-    state.lastSpokenTarget = 'readout';
-    elements.qaAnswer.hidden = true;
-    elements.qaAnswer.textContent = '';
+    clearAnswer();
     elements.video.src = clip.mediaUrl;
     elements.descTrack.src = `/api/clips/${encodeURIComponent(clip.id)}/vtt?kind=descriptions`;
     renderView();
@@ -160,15 +269,38 @@ async function loadClip(id) {
   }
 }
 
+function findMomentIndexAtTime(events, timeSeconds) {
+  if (!events?.length) return -1;
+  const exact = events.findIndex((ev) => timeSeconds >= ev.startSeconds && timeSeconds < ev.endSeconds);
+  if (exact >= 0) return exact;
+  return timeSeconds >= events[events.length - 1].startSeconds ? events.length - 1 : -1;
+}
+
 function bindEvents() {
   elements.clipSelect.addEventListener('change', (e) => loadClip(e.target.value));
-  elements.prevBtn.addEventListener('click', () => setCursor(Math.max(-1, state.cursor - 1)));
+  elements.prevBtn.addEventListener('click', () => {
+    const continueReading = state.isReadingFlow || state.isSpeaking;
+    setCursor(Math.max(-1, state.cursor - 1), { continueReading });
+  });
   elements.nextBtn.addEventListener('click', () => {
     const max = (state.activeClip?.events?.length || 0) - 1;
-    if (max >= 0) setCursor(Math.min(max, state.cursor + 1));
+    if (max >= 0) {
+      const continueReading = state.isReadingFlow || state.isSpeaking;
+      setCursor(Math.min(max, state.cursor + 1), { continueReading });
+    }
   });
   elements.readBtn.addEventListener('click', () => {
-    speakText(currentSpeechText());
+    if (state.isSpeaking) {
+      stopAudio({ pauseVideo: true });
+      return;
+    }
+    if (state.lastSpokenTarget === 'answer' && !elements.qaAnswer.hidden) {
+      const answerText = elements.qaAnswer.textContent;
+      state.lastSpokenTarget = 'readout';
+      speakUtterance(answerText, { continuous: false });
+      return;
+    }
+    speakUtterance(currentSpeechText(), { continuous: true });
   });
   elements.stopBtn.addEventListener('click', () => stopAudio({ pauseVideo: true }));
 
@@ -182,12 +314,29 @@ function bindEvents() {
   });
 
   elements.video.addEventListener('play', () => {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    state.speechSessionId += 1;
+    stopAudio({ pauseVideo: false });
+    syncAriaLive();
     updatePlayLabel();
   });
-  elements.video.addEventListener('pause', updatePlayLabel);
-  elements.video.addEventListener('ended', updatePlayLabel);
+  elements.video.addEventListener('timeupdate', () => {
+    if (elements.video.paused || state.isSpeaking || !state.activeClip) return;
+    const events = state.activeClip.events || [];
+    const matched = findMomentIndexAtTime(events, elements.video.currentTime);
+    if (matched >= 0 && matched !== state.cursor) {
+      state.cursor = matched;
+      clearAnswer();
+      syncAriaLive();
+      renderView();
+    }
+  });
+  elements.video.addEventListener('pause', () => {
+    updatePlayLabel();
+    syncAriaLive();
+  });
+  elements.video.addEventListener('ended', () => {
+    updatePlayLabel();
+    syncAriaLive();
+  });
   elements.video.addEventListener('error', () => {
     elements.readoutNote.hidden = false;
     elements.readoutNote.textContent = 'The clip audio/video could not be played in this browser.';
