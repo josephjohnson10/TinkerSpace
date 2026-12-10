@@ -4,33 +4,38 @@ A sports-accessibility experiment for the **Codex Community Hackathon — Kochi,
 Fitness Edition**: help blind and low-vision football fans explore short clips
 through audio descriptions and timestamped replay.
 
-> **Milestone 1: the developer feasibility harness works; both the initial 2 FPS
-> accuracy gate and the follow-up 5 FPS high-resolution gate failed. There is no
-> accessible end-user application, and the automatic-description approach is
-> stopped.** Live tests produced invented goals, fabricated player walls,
-> `INVALID_OUTPUT`, and repeated reversed goalkeeper directions even at 5 FPS
-> high resolution on `gemini-3.6-flash`, while `gemini-4-hydrogen` failed 4 of 5
-> live attempts with HTTP 503 high demand. Passing software tests or receiving
-> `status: usable` from a model does not make its description true.
+> **Scope & Accuracy Gate:** Both the initial 2 FPS and follow-up 5 FPS high-resolution
+> automatic Gemini vision gates **failed** (producing fabricated defensive walls,
+> `INVALID_OUTPUT`, and reversed goalkeeper directions on `gemini-3.6-flash`, and
+> 4/5 HTTP 503 failures on `gemini-4-hydrogen`). The automatic-description
+> pipeline is stopped. Instead, this repository ships a **local human-reviewed
+> accessible replay prototype** (`npm start`) built from the verified visual
+> notes in [REFERENCE_NOTES.md](docs/evaluation/REFERENCE_NOTES.md), alongside
+> coach/volunteer WebVTT cue authoring. Blind/low-vision user testing and screen-reader
+> assistive-technology evaluation remain outstanding.
 
 Read the [live findings and go/no-go decision](docs/evaluation/FEASIBILITY.md).
-The [original researched algorithm](docs/PROTOTYPE_ALGORITHM.md) describes the
-intended product, not completed functionality.
+The [original researched algorithm](docs/PROTOTYPE_ALGORITHM.md) records the
+earlier automatic-analysis proposal.
 
 ## What exists
 
-- A runnable local command-line pilot: inspect an MP4, upload to Gemini, request
-  structured visual observations, validate their structure, and delete the upload.
-- Strict limits, full local decode, exact-byte SHA-256 provenance, cancellation,
-  timeouts, no automatic inference retries and safe provider error messages.
-- Schema checks and three deterministic replay-answer helpers. These helpers
-  repeat saved observations; they do not independently verify them.
+- **Local human-reviewed replay app (`npm start`):** Same-origin Node.js server
+  (`127.0.0.1`) serving an accessible player, bundled human-reviewed moments for
+  all six clips (`clip-001`–`clip-005`, `control-001`), deterministic three-question
+  replay Q&A, Web Speech / ARIA live-region / text-only modes without competing
+  speech, local browser-only MP4 loading, and WebVTT / JSON cue authoring and
+  export.
+- **Developer feasibility harness (`npm run pilot`):** Local CLI for inspecting
+  an MP4, testing Gemini video analysis, validating structure, and deleting the
+  upload (kept for reproducibility; disabled from end-user UI).
 - Five licensed football samples, one non-football basketball control sample,
   visual reference notes, and an automated test suite. CI does not receive
   credentials or call an AI service.
 
-**Not built:** browser upload, narration, keyboard/screen-reader UI, persistent
-result cache, OpenAI backup, public deployment or blind-user evaluation.
+**Not built / not yet validated:** automatic live AI upload narration (rejected by
+accuracy gate), OpenAI backup, public deployment, and live VoiceOver/NVDA or
+blind-user participant evaluation.
 
 ## Local setup
 
@@ -44,6 +49,7 @@ override with `HEAR_GAME_FFMPEG_PATH` / `HEAR_GAME_FFPROBE_PATH` if necessary.
 npm ci
 npm run check
 npm test
+npm start
 ```
 
 These commands are deterministic, offline with respect to AI services, and need

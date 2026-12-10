@@ -232,9 +232,16 @@ textarea {
 p,
 li,
 label,
-button,
 .site-footer {
   overflow-wrap: anywhere;
+}
+
+.btn {
+  overflow-wrap: break-word;
+}
+
+#reload-clip-btn {
+  white-space: nowrap;
 }
 
 .main-grid {
@@ -384,6 +391,9 @@ kbd {
   cursor: pointer;
   font-weight: 700;
   font-size: 1.05rem;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 
 .author-form {
@@ -394,11 +404,13 @@ kbd {
 
 .input-action {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.45rem;
 }
 
-.input-action input {
-  flex: 1;
+.input-action input,
+.input-action select {
+  flex: 1 1 180px;
   min-width: 0;
 }
 
