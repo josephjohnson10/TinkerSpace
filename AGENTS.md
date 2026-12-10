@@ -29,5 +29,5 @@
 
 ## Repository
 
-- GitHub: `josephjohnson10/TinkerSpace` (private).
+- GitHub: `josephjohnson10/TinkerSpace` (public).
 - Remote: `origin` at `https://github.com/josephjohnson10/TinkerSpace.git`.
