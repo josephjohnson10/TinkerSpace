@@ -3,102 +3,91 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Hear the Game — Accessible Football Replay Prototype</title>
+  <title>Hear the Game — Accessible Football Replay</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#player-section">Skip to video player and moments</a>
+  <a class="skip-link" href="#player-section">Skip to player</a>
 
   <header class="site-header">
-    <div class="container header-inner">
+    <div class="container header-bar">
       <div>
-        <p class="eyebrow">Codex Community Hackathon — Kochi, Fitness Edition</p>
-        <h1>Hear the Game <span class="badge badge-verified">Human-Reviewed Replay</span></h1>
-        <p class="subtitle">
-          Keyboard-first, screen-reader-ready football clip explorer with timestamped audio descriptions,
-          deterministic replay Q&amp;A, and local coach/volunteer WebVTT cue authoring.
-        </p>
+        <h1>Hear the Game <span class="badge badge-verified">Human-Reviewed</span></h1>
+        <p class="subtitle">Accessible football replay with verified timestamped descriptions.</p>
       </div>
-      <aside class="gate-notice" aria-label="Verification boundary">
-        <strong>Provenance boundary:</strong> Bundled descriptions come from human visual review in
-        <code>REFERENCE_NOTES.md</code>, not unverified live AI guesses. Outcomes stay marked
-        <code>unknown</code> where visual evidence is unresolved.
-      </aside>
+      <span id="clip-status-pill" class="badge">Loading…</span>
     </div>
   </header>
 
   <main class="container layout">
-    <section class="panel controls-panel" aria-labelledby="source-heading">
-      <h2 id="source-heading">1. Choose a Clip or Local MP4</h2>
-      <div class="control-grid">
-        <div class="field">
-          <label for="clip-select">Verified sample clip</label>
-          <div class="input-action">
-            <select id="clip-select"></select>
-            <button id="reload-clip-btn" type="button" class="btn btn-secondary">Load Sample</button>
-          </div>
+    <section class="toolbar" aria-label="Clip and audio controls">
+      <div class="toolbar-row">
+        <div class="field clip-picker">
+          <label for="clip-select" class="sr-only">Choose clip</label>
+          <select id="clip-select"></select>
         </div>
-        <div class="field">
-          <label for="local-video-input">Or load a local MP4 (stays in browser)</label>
-          <input id="local-video-input" type="file" accept="video/mp4,.mp4" />
-        </div>
+
+        <label class="btn btn-secondary file-trigger">
+          Load Local MP4
+          <input id="local-video-input" type="file" accept="video/mp4,.mp4" hidden />
+        </label>
+
+        <button id="stop-speech-btn" type="button" class="btn btn-secondary">Stop Speech</button>
       </div>
 
-      <fieldset class="audio-controls">
-        <legend>2. Audio &amp; Screen-Reader Output (No Competing Speech)</legend>
-        <div class="radio-row" role="radiogroup" aria-label="Narration output mode">
-          <label class="radio-pill">
-            <input type="radio" name="narration-mode" value="speech" checked />
-            <span>Built-in Voice (Web Speech)</span>
-          </label>
-          <label class="radio-pill">
-            <input type="radio" name="narration-mode" value="aria" />
-            <span>Screen-Reader Live Region (ARIA only)</span>
-          </label>
-          <label class="radio-pill">
-            <input type="radio" name="narration-mode" value="muted" />
-            <span>Text Only (Muted)</span>
-          </label>
-        </div>
+      <details class="settings-drawer">
+        <summary>Audio &amp; Accessibility Settings</summary>
+        <div class="settings-body">
+          <fieldset class="radio-group">
+            <legend>Output mode</legend>
+            <div class="radio-row" role="radiogroup" aria-label="Narration output mode">
+              <label class="radio-pill">
+                <input type="radio" name="narration-mode" value="speech" checked />
+                <span>Built-in Voice</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="narration-mode" value="aria" />
+                <span>Screen Reader (ARIA)</span>
+              </label>
+              <label class="radio-pill">
+                <input type="radio" name="narration-mode" value="muted" />
+                <span>Text Only</span>
+              </label>
+            </div>
+          </fieldset>
 
-        <div class="inline-options">
-          <label class="checkbox-label">
-            <input id="auto-narrate-playback" type="checkbox" />
-            <span>Auto-narrate moments during playback</span>
-          </label>
-          <label class="checkbox-label">
-            <input id="pause-for-ad" type="checkbox" checked />
-            <span>Pause video during auto-narration (Extended AD)</span>
-          </label>
-          <label class="checkbox-label">
-            <input id="enable-shortcuts" type="checkbox" />
-            <span>Enable single-key shortcuts (off by default for screen readers)</span>
-          </label>
-          <label class="rate-label" for="speech-rate">
-            <span>Voice speed</span>
-            <select id="speech-rate">
-              <option value="0.9">0.9x</option>
-              <option value="1" selected>1.0x</option>
-              <option value="1.2">1.2x</option>
-              <option value="1.4">1.4x</option>
-            </select>
-          </label>
-          <button id="stop-speech-btn" type="button" class="btn btn-secondary">
-            Stop Speech <kbd>Esc</kbd>
-          </button>
+          <div class="settings-options">
+            <label class="checkbox-label">
+              <input id="auto-narrate-playback" type="checkbox" />
+              <span>Auto-narrate on play</span>
+            </label>
+            <label class="checkbox-label">
+              <input id="pause-for-ad" type="checkbox" checked />
+              <span>Pause video while speaking</span>
+            </label>
+            <label class="checkbox-label">
+              <input id="enable-shortcuts" type="checkbox" />
+              <span>Single-key shortcuts (K, J/N, R, 1–6, P/G/Q, S)</span>
+            </label>
+            <label class="rate-label" for="speech-rate">
+              <span>Speed</span>
+              <select id="speech-rate">
+                <option value="0.9">0.9x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.2">1.2x</option>
+                <option value="1.4">1.4x</option>
+              </select>
+            </label>
+          </div>
         </div>
-      </fieldset>
-      <p id="status-banner" class="status-banner" role="status" aria-live="polite" aria-atomic="true">
-        Ready.
-      </p>
+      </details>
+
+      <p id="status-banner" class="status-banner" role="status" aria-live="polite" aria-atomic="true">Ready.</p>
     </section>
 
     <div class="main-grid">
       <section id="player-section" class="panel player-panel" aria-labelledby="player-heading" tabindex="-1">
-        <div class="panel-header">
-          <h2 id="player-heading">3. Accessible Replay Player</h2>
-          <span id="clip-status-pill" class="badge">Loading…</span>
-        </div>
+        <h2 id="player-heading" class="sr-only">Replay Player</h2>
 
         <div class="video-wrap">
           <video id="clip-video" controls preload="metadata" playsinline>
@@ -107,46 +96,37 @@
           </video>
         </div>
 
-        <div class="transport-bar" role="group" aria-label="Moment navigation and speech">
-          <button id="read-overview-btn" type="button" class="btn">Read Overview</button>
-          <button id="prev-moment-btn" type="button" class="btn">Prev Moment</button>
-          <button id="repeat-moment-btn" type="button" class="btn btn-primary">Describe Current</button>
-          <button id="next-moment-btn" type="button" class="btn">Next Moment</button>
-          <button id="play-toggle-btn" type="button" class="btn btn-secondary">Play / Pause</button>
-          <button id="explore-moments-btn" type="button" class="btn btn-secondary">Explore Moments</button>
+        <div class="action-row" role="group" aria-label="Playback and description controls">
+          <button id="prev-moment-btn" type="button" class="btn">Prev</button>
+          <button id="repeat-moment-btn" type="button" class="btn btn-primary">Describe</button>
+          <button id="next-moment-btn" type="button" class="btn">Next</button>
+          <button id="read-overview-btn" type="button" class="btn btn-secondary">Overview</button>
         </div>
 
-        <div id="live-narration" class="live-box" role="status" aria-live="off" aria-atomic="true">
-          Select a clip or moment to hear its description.
+        <div id="live-narration" class="narration-box" role="status" aria-live="off" aria-atomic="true">
+          Select a moment to hear its description.
         </div>
 
-        <div class="overview-card">
-          <h3>Clip Overview &amp; Uncertainty</h3>
-          <p id="clip-overview"></p>
-          <ul id="clip-warnings" class="warning-list"></ul>
-        </div>
-
-        <section class="qa-card" aria-labelledby="qa-heading">
-          <h3 id="qa-heading">Ask About the Active Moment</h3>
-          <div class="qa-buttons" role="group" aria-label="Supported replay questions">
-            <button type="button" class="btn qa-btn" data-qa="previous">What happened earlier?</button>
-            <button type="button" class="btn qa-btn" data-qa="goalkeeper">Where is the goalkeeper?</button>
-            <button type="button" class="btn qa-btn" data-qa="unclear">What is unclear?</button>
+        <section class="qa-section" aria-labelledby="qa-heading">
+          <h3 id="qa-heading">Ask about this moment</h3>
+          <div class="action-row" role="group" aria-label="Replay questions">
+            <button type="button" class="btn qa-btn" data-qa="previous">Earlier?</button>
+            <button type="button" class="btn qa-btn" data-qa="goalkeeper">Goalkeeper?</button>
+            <button type="button" class="btn qa-btn" data-qa="unclear">Unclear?</button>
           </div>
-          <p id="qa-answer" class="answer-box" aria-live="off">Choose an analysed moment and ask a question.</p>
+          <p id="qa-answer" class="answer-box" aria-live="off">Pick a moment and choose a question.</p>
         </section>
 
-        <p class="shortcut-hint">
-          <kbd>Esc</kbd> stops built-in speech anytime. Optional single-key shortcuts (when enabled above):
-          <kbd>K</kbd> Play/Pause · <kbd>J</kbd>/<kbd>N</kbd> Prev/Next moment ·
-          <kbd>1</kbd>–<kbd>6</kbd> Jump to moment · <kbd>R</kbd> Repeat ·
-          <kbd>P</kbd>/<kbd>G</kbd>/<kbd>Q</kbd> Replay Q&amp;A · <kbd>S</kbd> Stop speech
-        </p>
+        <details class="overview-details">
+          <summary>Clip summary &amp; caveats</summary>
+          <p id="clip-overview" class="overview-text"></p>
+          <ul id="clip-warnings" class="warning-list"></ul>
+        </details>
       </section>
 
       <aside class="panel moments-panel" aria-labelledby="moments-heading">
         <div class="panel-header">
-          <h2 id="moments-heading" tabindex="-1">4. Explorable Moments</h2>
+          <h2 id="moments-heading" tabindex="-1">Moments</h2>
           <span id="moment-count" class="muted">0 moments</span>
         </div>
         <ol id="moments-list" class="moments-list"></ol>
@@ -154,30 +134,25 @@
     </div>
 
     <details id="author-panel" class="panel author-panel">
-      <summary>5. Coach / Volunteer Cue Authoring &amp; WebVTT Export</summary>
-      <p class="muted">
-        Mark timestamps on any loaded clip or local MP4, add verified visible observations with explicit
-        uncertainty, preview them immediately, and export a standard <code>.vtt</code> or <code>.json</code> track.
-      </p>
-
+      <summary>Coach Mode: Add or Export Cues</summary>
       <form id="author-form" class="author-form">
         <div class="author-times">
           <div class="field">
-            <label for="cue-start">Start (seconds)</label>
+            <label for="cue-start">Start (s)</label>
             <div class="input-action">
               <input id="cue-start" type="number" min="0" step="0.1" value="0" required />
-              <button id="mark-start-btn" type="button" class="btn btn-secondary">Mark Now</button>
+              <button id="mark-start-btn" type="button" class="btn btn-secondary">Now</button>
             </div>
           </div>
           <div class="field">
-            <label for="cue-end">End (seconds)</label>
+            <label for="cue-end">End (s)</label>
             <div class="input-action">
               <input id="cue-end" type="number" min="0.1" step="0.1" value="2" required />
-              <button id="mark-end-btn" type="button" class="btn btn-secondary">Mark Now</button>
+              <button id="mark-end-btn" type="button" class="btn btn-secondary">Now</button>
             </div>
           </div>
           <div class="field">
-            <label for="cue-keeper-vis">Goalkeeper visibility</label>
+            <label for="cue-keeper-vis">Goalkeeper</label>
             <select id="cue-keeper-vis">
               <option value="uncertain">Uncertain</option>
               <option value="visible">Visible</option>
@@ -187,31 +162,31 @@
         </div>
 
         <div class="field">
-          <label for="cue-title">Moment title (max 90 chars)</label>
+          <label for="cue-title">Title</label>
           <input id="cue-title" type="text" maxlength="90" placeholder="e.g., Shot toward camera-left post" required />
         </div>
 
         <div class="field">
-          <label for="cue-description">Visible description (max 400 chars, use camera-left / camera-right)</label>
+          <label for="cue-description">Visible description (use camera-left / camera-right)</label>
           <textarea id="cue-description" rows="2" maxlength="400" placeholder="Describe only clearly visible movement." required></textarea>
         </div>
 
-        <div class="control-grid">
+        <div class="two-col">
           <div class="field">
-            <label for="cue-keeper-desc">Goalkeeper description (required if Visible)</label>
-            <input id="cue-keeper-desc" type="text" maxlength="250" placeholder="e.g., Keeper dives camera-left near post." />
+            <label for="cue-keeper-desc">Goalkeeper note (if visible)</label>
+            <input id="cue-keeper-desc" type="text" maxlength="250" placeholder="e.g., Keeper dives camera-left." />
           </div>
           <div class="field">
-            <label for="cue-uncertainty">Uncertainty note (optional)</label>
-            <input id="cue-uncertainty" type="text" maxlength="250" placeholder="e.g., Exact ball contact obscured." />
+            <label for="cue-uncertainty">Uncertainty (optional)</label>
+            <input id="cue-uncertainty" type="text" maxlength="250" placeholder="e.g., Contact obscured." />
           </div>
         </div>
 
-        <div class="author-actions">
-          <button type="submit" class="btn btn-primary">Add Moment to Timeline</button>
-          <button id="export-vtt-btn" type="button" class="btn">Export WebVTT (.vtt)</button>
-          <button id="export-json-btn" type="button" class="btn">Export JSON (.json)</button>
-          <button id="import-cues-btn" type="button" class="btn btn-secondary">Import JSON / VTT</button>
+        <div class="action-row">
+          <button type="submit" class="btn btn-primary">Add Moment</button>
+          <button id="export-vtt-btn" type="button" class="btn">Export .vtt</button>
+          <button id="export-json-btn" type="button" class="btn">Export .json</button>
+          <button id="import-cues-btn" type="button" class="btn btn-secondary">Import</button>
           <input id="import-cues-input" type="file" accept=".json,.vtt" hidden />
         </div>
         <p id="author-feedback" class="muted" aria-live="polite"></p>

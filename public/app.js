@@ -1,6 +1,5 @@
 const elements = {
   clipSelect: document.getElementById('clip-select'),
-  reloadClipBtn: document.getElementById('reload-clip-btn'),
   localVideoInput: document.getElementById('local-video-input'),
   video: document.getElementById('clip-video'),
   descTrack: document.getElementById('track-descriptions'),
@@ -23,8 +22,6 @@ const elements = {
   prevBtn: document.getElementById('prev-moment-btn'),
   repeatBtn: document.getElementById('repeat-moment-btn'),
   nextBtn: document.getElementById('next-moment-btn'),
-  playToggleBtn: document.getElementById('play-toggle-btn'),
-  exploreMomentsBtn: document.getElementById('explore-moments-btn'),
   footer: document.getElementById('provenance-footer'),
   authorForm: document.getElementById('author-form'),
   cueStart: document.getElementById('cue-start'),
@@ -227,11 +224,6 @@ function renderClip() {
       desc.className = 'moment-desc';
       desc.textContent = ev.description;
 
-      const note = document.createElement('p');
-      note.className = 'moment-note';
-      const unc = (ev.uncertainty || []).join(' ');
-      note.textContent = `Goalkeeper: ${ev.goalkeeperVisibility}${unc ? ` · Uncertainty: ${unc}` : ''}`;
-
       const actions = document.createElement('div');
       actions.className = 'moment-actions';
 
@@ -244,24 +236,18 @@ function renderClip() {
       }
       btn.addEventListener('click', () => jumpToMoment(index, { speak: true }));
 
-      const playBtn = document.createElement('button');
-      playBtn.type = 'button';
-      playBtn.className = 'btn btn-secondary';
-      playBtn.textContent = `Play Moment ${index + 1}`;
-      playBtn.addEventListener('click', () => playFromMoment(index));
-
-      actions.append(btn, playBtn);
+      actions.append(btn);
 
       if (clip.dirtyTracks || state.isLocalFile) {
         const removeBtn = document.createElement('button');
         removeBtn.type = 'button';
         removeBtn.className = 'btn btn-secondary';
-        removeBtn.textContent = `Remove Moment ${index + 1}`;
+        removeBtn.textContent = `Remove`;
         removeBtn.addEventListener('click', () => removeMoment(index));
         actions.append(removeBtn);
       }
 
-      li.append(meta, title, desc, note, actions);
+      li.append(meta, title, desc, actions);
       elements.momentsList.appendChild(li);
     });
   }
@@ -279,18 +265,6 @@ function removeMoment(index) {
   state.activeMomentIndex = events.length ? Math.min(index, events.length - 1) : -1;
   announceStatus(`Removed moment "${removed.title}".`);
   renderClip();
-}
-
-function playFromMoment(index) {
-  const ev = state.activeClip?.events?.[index];
-  if (!ev) return;
-  stopSpeech({ pauseVideo: false, resumeIfPaused: false });
-  state.activeMomentIndex = index;
-  state.spokenCueIds.add(ev.id);
-  elements.video.currentTime = ev.startSeconds;
-  updateActiveCardHighlight();
-  elements.video.play().catch(() => {});
-  announceStatus(`Playing original video from moment ${index + 1}.`);
 }
 
 function updateActiveCardHighlight() {
@@ -484,9 +458,6 @@ function downloadText(filename, content, mime) {
 
 function bindEvents() {
   elements.clipSelect.addEventListener('change', (e) => loadBundledClip(e.target.value));
-  elements.reloadClipBtn.addEventListener('click', () => {
-    if (elements.clipSelect.value) loadBundledClip(elements.clipSelect.value);
-  });
   elements.localVideoInput.addEventListener('change', (e) => handleLocalMp4(e.target.files?.[0]));
   elements.stopSpeechBtn.addEventListener('click', () => {
     stopSpeech({ pauseVideo: true, resumeIfPaused: false });
@@ -518,20 +489,6 @@ function bindEvents() {
       pauseVideo: true,
       resumeAfterPlayback: false,
     });
-  });
-
-  elements.exploreMomentsBtn.addEventListener('click', () => {
-    elements.momentsHeading.focus();
-    announceStatus('Moved focus to explorable moments.');
-  });
-
-  elements.playToggleBtn.addEventListener('click', () => {
-    if (elements.video.paused) {
-      stopSpeech({ pauseVideo: false, resumeIfPaused: false });
-      elements.video.play().catch(() => {});
-    } else {
-      elements.video.pause();
-    }
   });
 
   elements.prevBtn.addEventListener('click', () => {
@@ -720,7 +677,12 @@ function bindEvents() {
     const key = e.key.toLowerCase();
     if (key === 'k') {
       e.preventDefault();
-      elements.playToggleBtn.click();
+      if (elements.video.paused) {
+        stopSpeech({ pauseVideo: false, resumeIfPaused: false });
+        elements.video.play().catch(() => {});
+      } else {
+        elements.video.pause();
+      }
     } else if (key === 'j') {
       e.preventDefault();
       elements.prevBtn.click();
