@@ -29,6 +29,10 @@ someone else to describe the screen or operate the interface.
 **Hear the Game** is the narrated recap. **Inside the Replay** is the planned
 moment navigation and question-answering layer. Neither is implemented yet.
 
+The [researched prototype algorithm](docs/PROTOTYPE_ALGORITHM.md) specifies the
+proposed data contract, accessible controls, failure handling and go/no-go tests.
+It is a design document, not evidence of successful video analysis.
+
 The initial AI candidate is the Gemini API for native video understanding. Its
 model, free quota, latency and accuracy still need to be verified for this task.
 AI would interpret the video; it is not just a tool used to write the app's code.
@@ -58,10 +62,15 @@ These are acceptance requirements, **not claims of completed support**:
 
 ## Budget and credentials
 
-The project has a strict **free-tier-only, ₹0 paid-usage** constraint. Verify the
-linked Google project and chosen model have free access before making requests.
-Stop on unavailable or exhausted free quota; do not enable billing, purchase
-credits or automatically fall back to a paid model.
+The project has a strict **no-new-money** constraint. Gemini must remain on its
+Free tier. Verify the linked Google project and chosen model have free access
+before making requests; stop when that quota is unavailable or exhausted.
+
+The owner has also permitted an OpenAI backup using existing promotional credits
+if needed. It is not configured or tested. Verify account/model access and credit
+eligibility before enabling it, with explicit provider consent and a small bounded
+testing allocation. Do not enable paid Gemini billing, purchase credits, add a
+payment method or enable auto-recharge. See the algorithm's backup and budget rules.
 
 [`.env.example`](.env.example) documents the intended server-side variable:
 
