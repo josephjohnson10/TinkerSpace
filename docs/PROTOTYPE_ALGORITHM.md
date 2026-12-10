@@ -5,6 +5,12 @@ validated. No model inference, clip upload to an AI provider or credit spending
 was performed for this report. Documentation establishes API capabilities, not
 football accuracy, latency, model access or usefulness to blind users.
 
+**Implementation update:** this document records the original proposal. The
+[live feasibility findings](evaluation/FEASIBILITY.md) supersede its assumptions:
+the CLI harness is implemented, but the initial accuracy gate failed. The
+accessible application is not built. Prompt/schema v2 excludes outcome claims;
+that restriction did not prevent a false goalkeeper-direction description.
+
 ## 1. The product we can reasonably attempt
 
 **A short football clip becomes a controllable audio recap with explorable moments.**

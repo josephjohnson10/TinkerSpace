@@ -5,6 +5,10 @@
 
 # Local research exports and operating-system files.
 .lavish/
+.local-eval/
+.local-data/
+test-results/
+playwright-report/
 .DS_Store
 
 # Generated dependencies, build output and local logs.

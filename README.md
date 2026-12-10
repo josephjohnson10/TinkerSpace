@@ -1,120 +1,115 @@
 # Hear the Game
 
-A sports-accessibility project exploring how blind and low-vision football fans
-could understand short video clips through grounded audio descriptions and
-user-controlled replay.
+A sports-accessibility experiment for the **Codex Community Hackathon — Kochi,
+Fitness Edition**: help blind and low-vision football fans explore short clips
+through audio descriptions and timestamped replay.
 
-Built toward the **Codex Community Hackathon — Kochi, Fitness Edition** at
-TinkerSpace. The first milestone is proving that useful, trustworthy descriptions
-can be produced from real uploaded clips.
+> **Milestone 1: the developer feasibility harness works; the AI accuracy gate
+> failed. There is no accessible end-user application yet.** Live tests produced
+> an invented goal and a reversed goalkeeper direction. Passing software tests or
+> receiving `status: usable` from a model does not make its description true.
 
-> **Status: feasibility preparation, not a working application.** This repository
-> currently contains project documentation, a credential template and three
-> licensed football clips. There is no runnable app, video-analysis implementation
-> or completed blind-user evaluation yet.
+Read the [live findings and go/no-go decision](docs/evaluation/FEASIBILITY.md).
+The [original researched algorithm](docs/PROTOTYPE_ALGORITHM.md) describes the
+intended product, not completed functionality.
 
-## The problem
+## What exists
 
-A football clip's visual action is not always explained by its existing audio.
-Our intended user should be able to explore that action without depending on
-someone else to describe the screen or operate the interface.
+- A runnable local command-line pilot: inspect an MP4, upload to Gemini, request
+  structured visual observations, validate their structure, and delete the upload.
+- Strict limits, full local decode, exact-byte SHA-256 provenance, cancellation,
+  timeouts, no automatic inference retries and safe provider error messages.
+- Schema checks and three deterministic replay-answer helpers. These helpers
+  repeat saved observations; they do not independently verify them.
+- Four licensed football samples, visual reference notes and an automated test
+  suite. CI does not receive credentials or call an AI service.
 
-## Planned prototype
+**Not built:** browser upload, narration, keyboard/screen-reader UI, persistent
+result cache, OpenAI backup, public deployment or blind-user evaluation.
 
-1. Select a short local football video that the user has permission to upload.
-2. Analyse the clip with a video-capable AI model.
-3. Listen to a concise recap and navigate timestamped moments.
-4. Ask limited questions about what is actually visible in the clip.
+## Local setup
 
-**Hear the Game** is the narrated recap. **Inside the Replay** is the planned
-moment navigation and question-answering layer. Neither is implemented yet.
+Requires Node.js **22.14 or newer**, npm, and local `ffmpeg` / `ffprobe` executables
+on macOS or Linux. The code uses POSIX file descriptors; Windows is not supported
+by this milestone. Install FFmpeg with your normal package manager if missing.
+Executables are discovered on PATH (or Homebrew's default Apple Silicon path);
+override with `HEAR_GAME_FFMPEG_PATH` / `HEAR_GAME_FFPROBE_PATH` if necessary.
 
-The [researched prototype algorithm](docs/PROTOTYPE_ALGORITHM.md) specifies the
-proposed data contract, accessible controls, failure handling and go/no-go tests.
-It is a design document, not evidence of successful video analysis.
-
-The initial AI candidate is the Gemini API for native video understanding. Its
-model, free quota, latency and accuracy still need to be verified for this task.
-AI would interpret the video; it is not just a tool used to write the app's code.
-
-### Boundaries
-
-- Start with short, saved MP4 uploads; no social-media URL downloader or live match
-  integration is included.
-- Describe observable action, and say when the ball, outcome or player identity
-  cannot be established. Do not guess a goal or identify players from source titles.
-- Do not promise exact pitch coordinates, reliable ball tracking, a reconstructed
-  3D match or a viewpoint from any player.
-- Keep the first prototype small. A prepared demo clip is not proof that arbitrary
-  videos work reliably.
-
-## Accessibility requirements
-
-These are acceptance requirements, **not claims of completed support**:
-
-- Keyboard and screen-reader access to file selection, consent, progress, errors
-  and playback controls.
-- User-controlled play, pause, replay and immediate speech stopping.
-- A design that avoids competing narration, original audio and screen-reader speech.
-- Clear uncertainty and failure messages that do not require sighted correction.
-- Evaluation with blind or low-vision users before claiming the experience is
-  accessible or useful to them.
-
-## Budget and credentials
-
-The project has a strict **no-new-money** constraint. Gemini must remain on its
-Free tier. Verify the linked Google project and chosen model have free access
-before making requests; stop when that quota is unavailable or exhausted.
-
-The owner has also permitted an OpenAI backup using existing promotional credits
-if needed. It is not configured or tested. Verify account/model access and credit
-eligibility before enabling it, with explicit provider consent and a small bounded
-testing allocation. Do not enable paid Gemini billing, purchase credits, add a
-payment method or enable auto-recharge. See the algorithm's backup and budget rules.
-
-[`.env.example`](.env.example) documents the intended server-side variable:
-
-```dotenv
-GEMINI_API_KEY=
+```sh
+npm ci
+npm run check
+npm test
 ```
 
-For future local development, copy that template to `.env.local` and enter your
-own key locally. `.env.local` is ignored by Git. Never put a real key in a commit,
-browser bundle, screenshot, issue or chat. A minimal server-side component will
-be needed to keep the key out of the browser; it has not been built yet.
+These commands are deterministic, offline with respect to AI services, and need
+no API key. npm installation itself requires access to the package registry.
 
-Do not upload private or sensitive footage without checking the provider's data
-terms and the uploader's rights. No video-analysis requests are part of this
-repository setup.
+For a live developer experiment, create an ignored `.env.local` using the variable
+name in [`.env.example`](.env.example). Enter your key locally, never in Git,
+screenshots, chat or browser code. Keep the file readable only by your account.
 
-## Sample clips
+Before running, verify that the key belongs to your **Google Free-tier project**
+and that the selected model still has free access. The consent flag is an explicit
+operator confirmation, **not automatic billing verification**. Google may apply
+different data-use terms on free services; upload only permitted, non-sensitive
+footage after reviewing those terms.
 
-Three real, reusable MP4s are available in [`samples/football/`](samples/football/).
-Start with `clip-003.mp4`, a roughly nine-second conventional spectator view.
-The other clips introduce an aerial view and a low-quality, moving camera.
+```sh
+npm run pilot -- samples/football/clip-003.mp4 --consent-google-free --model gemini-3.6-flash
+```
 
-See the [sample provenance and license notices](samples/football/README.md) for
-creators, original sources, modifications and usage conditions. Open the clips
-in a local video player; no application setup is required to inspect them.
+The candidate allowlist is `gemini-4-hydrogen` (the default),
+`gemini-3.5-flash-lite` and `gemini-3.6-flash`. None is certified accurate for this
+task. Hydrogen was unavailable in our first attempts. Every invocation is a new
+live request; there is no automatic retry, result cache, provider switch or billing
+upgrade. Stop on quota exhaustion. Do not run multiple pilots concurrently.
 
-For evaluation, pass only the video and a neutral filename to the model. Do not
-pass the provenance document, source titles or known outcomes as hints. Establish
-visible events independently and include unseen clips before judging reliability.
+Accepted inputs are 5–30.5-second MP4 files, at most **30 MiB**, containing one
+H.264 8-bit 4:2:0 video stream (up to 1080p, including portrait) and optional AAC
+audio. Unsupported codecs, damaged files and oversized inputs are rejected before
+upload. Audio is uploaded as part of the file but is **not analysed** in this pilot.
+No social-media URL downloading, live matches or tracking are implemented.
 
-## Next milestone
+Results and diagnostic metadata are saved to ignored `.local-eval/` files. They
+are **unverified AI output** even if the process exits successfully. Model-written
+evidence and timestamps are claims, not independent proof. Review against the
+footage; do not feed source titles or known results into the model.
 
-- [ ] Test a free-tier video model on the supplied clips against independently
-  reviewed visible events, recording errors and uncertain answers.
-- [ ] Decide whether the results justify building the accessible upload-to-recap flow.
-- [ ] Implement and test that flow, then add limited replay questions.
-- [ ] Practise a complete demo with a clearly labelled fallback if the API is unavailable.
+Press Ctrl-C once to cancel and allow cleanup. Aborting locally cannot guarantee
+the provider stopped processing. Confirmed remote deletion is recorded; failed
+deletion produces a warning and an ignored `.local-data/cleanup.jsonl` identifier
+record when possible. There is no automatic cleanup worker. If upload finalization
+loses its response, the file ID may be unknown and deletion cannot be confirmed.
 
-There is currently no install/start command, automated app test suite or deployed
-demo. These will be documented when the implementation exists.
+## Budget and security
 
-## Licensing
+The owner requires **no new money**: no paid Gemini upgrade, purchased credits,
+payment-method setup or auto-recharge. Existing promotional OpenAI credits were
+conditionally permitted as a backup, but that integration is not configured or
+tested here. This milestone made **no OpenAI API calls**.
 
-Sample media retains its individual licenses and attribution requirements; see
-the [media notices](samples/football/README.md). No blanket software or
-documentation license has been selected. Public repository visibility does not
-grant an open-source license to the rest of this project.
+Keys, local outputs and provider file identifiers stay out of Git. Provider error
+bodies, authorization headers and upload-session URLs are not logged. Sample
+media is public licensed content; do not use private footage for initial testing.
+
+## Product gate
+
+The intended flow is real upload → controllable recap → explorable moments, not
+a prewritten story presented as live analysis. The first accuracy gate must pass
+before that UI is built. A credible next experiment must improve grounding and
+test unseen clips, rather than merely repeat one favourable example.
+
+The eventual UI also needs independent keyboard/screen-reader testing, explicit
+audio controls, no competing speech, meaningful uncertainty and feedback from
+blind or low-vision users. None of those requirements has been validated yet.
+
+## Samples and licensing
+
+See [sample provenance](samples/football/README.md), the
+[fourth sample's attribution](samples/football/clip-004-LICENSE.md), and the
+[frame-based reference notes](docs/evaluation/REFERENCE_NOTES.md). These notes
+disclose sampling and reviewer-bias limitations; they are not perfect ground truth.
+
+Each media file retains its individual license. No blanket software or
+documentation license has been selected; public repository visibility alone
+does not grant an open-source license to the rest of the project.

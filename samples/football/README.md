@@ -74,6 +74,12 @@ earlier 10–30-second range was a planning target, not a technical minimum.
 
 ## Licensing boundary
 
+A fourth independently sourced clip, `clip-004.mp4`, has been added for a second
+conventional camera-view check. It is 6.160 seconds at 1920 × 1080, H.264/AAC.
+See its [complete attribution and change notice](clip-004-LICENSE.md) before use
+or redistribution. Source-title exposure during its visual reference preparation
+is disclosed in the [evaluation notes](../../docs/evaluation/REFERENCE_NOTES.md).
+
 The above notices describe the individual media, not a blanket license for the
 application. Do not omit required media credits when displaying a sample in a
 future demo. This provenance file should remain available to developers and
