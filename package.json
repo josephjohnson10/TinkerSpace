@@ -12,6 +12,7 @@
     "test": "node --test test/*.test.js",
     "pilot": "node --env-file-if-exists=.env.local scripts/pilot.js",
     "draft": "node --env-file-if-exists=.env.local scripts/grounded_pilot.js",
+    "setup:vision": "bash scripts/setup_vision.sh",
     "check": "node --check src/analysis.js && node --check src/gemini.js && node --check src/google-files.js && node --check src/grounded.js && node --check src/media.js && node --check src/replay-data.js && node --check src/server.js && node --check scripts/pilot.js && node --check scripts/grounded_pilot.js && node --check scripts/serve.js && node --check public/app.js"
   },
   "dependencies": {
