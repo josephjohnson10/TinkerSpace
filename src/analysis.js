@@ -1,14 +1,22 @@
 import Ajv from 'ajv';
 
+const ALLOWED_RESOLUTIONS = new Set(['default', 'low', 'medium', 'high']);
+
 export const POLICY = Object.freeze({
   provider: 'gemini', model: 'gemini-4-hydrogen', promptVersion: '2',
-  schemaVersion: '2', fps: 2, contentLayers: ['frames'], language: 'en', outcomes: 'unverified',
+  schemaVersion: '2', fps: 2, resolution: 'default', contentLayers: ['frames'], language: 'en', outcomes: 'unverified',
 });
-export function policyForModel(model = POLICY.model) {
+export function policyForModel(model = POLICY.model, { fps = POLICY.fps, resolution = POLICY.resolution } = {}) {
   if (!['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.6-flash'].includes(model)) {
     throw new AppError('MODEL_NOT_ALLOWED', 'Only the explicitly reviewed free-tier model candidates are allowed.', 400);
   }
-  return { ...POLICY, model };
+  if (!Number.isFinite(fps) || fps <= 0 || fps > 24) {
+    throw new AppError('INVALID_POLICY', 'Video sampling fps must be a finite number greater than 0 and at most 24.', 400);
+  }
+  if (!ALLOWED_RESOLUTIONS.has(resolution)) {
+    throw new AppError('INVALID_POLICY', 'Video resolution must be default, low, medium, or high.', 400);
+  }
+  return { ...POLICY, model, fps, resolution };
 }
 
 const text = (maxLength = 600) => ({ type: 'string', minLength: 1, maxLength });

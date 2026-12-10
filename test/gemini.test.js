@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { policyForModel } from '../src/analysis.js';
 import { analyseWithGemini, safeProviderError } from '../src/gemini.js';
 
 const clip = { durationSeconds: 9, sha256: 'mock-byte-hash' };
@@ -26,8 +27,20 @@ test('one analysis sends measured prompt and visual-only schema, then deletes up
   assert.equal(request.store, false); assert.equal(request.tools, undefined);
   assert.deepEqual(request.input[0].processing.content_layers, ['frames']);
   assert.equal(request.input[0].processing.fps, 2);
+  assert.equal(request.input[0].resolution, undefined);
   assert.equal(request.response_format.mime_type, 'application/json');
   assert.deepEqual(calls[1][2].retries, { strategy: 'none' });
+});
+test('denser sampling policy forwards custom fps and resolution without changing prompt', async () => {
+  const { client, calls } = setup();
+  const policy = policyForModel('gemini-3.6-flash', { fps: 5, resolution: 'high' });
+  const result = await analyseWithGemini('/fixture.mp4', clip, { client, policy });
+  const request = calls[1][1];
+  assert.equal(request.model, 'gemini-3.6-flash');
+  assert.equal(request.input[0].processing.fps, 5);
+  assert.equal(request.input[0].resolution, 'high');
+  assert.equal(result.policy.fps, 5);
+  assert.equal(result.policy.resolution, 'high');
 });
 test('quota failure has no inference retry and still deletes upload', async () => {
   const { client, calls } = setup(); let attempts = 0;

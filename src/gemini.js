@@ -61,10 +61,15 @@ export async function analyseWithGemini(path, clip, {
     signal.throwIfAborted();
     onProgress('Describing visible action');
     activeSignal = AbortSignal.any([signal, AbortSignal.timeout(120000)]);
+    const videoInput = {
+      type: 'video', uri: file.uri, mime_type: 'video/mp4',
+      processing: { type: 'static', fps: policy.fps, content_layers: policy.contentLayers },
+    };
+    if (policy.resolution && policy.resolution !== 'default') videoInput.resolution = policy.resolution;
     const response = await client.interactions.create({
       model: policy.model, store: false,
       input: [
-        { type: 'video', uri: file.uri, mime_type: 'video/mp4', processing: { type: 'static', fps: policy.fps, content_layers: policy.contentLayers } },
+        videoInput,
         { type: 'text', text: observationPrompt(clip.durationSeconds) },
       ],
       generation_config: { thinking_level: 'medium', max_output_tokens: 8192 },

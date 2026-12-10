@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeAnalysis, replayAnswer, cacheKey, POLICY } from '../src/analysis.js';
+import { normalizeAnalysis, replayAnswer, cacheKey, policyForModel, POLICY } from '../src/analysis.js';
 
 export function observations() {
   return { status: 'limited', overview: 'A player kicks the ball. Its destination is unclear.', warnings: ['The ball is small.'], events: [{
@@ -42,4 +42,21 @@ test('honest no-evidence result is valid', () => {
 test('cache distinguishes bytes and analysis policy', () => {
   assert.notEqual(cacheKey('a'), cacheKey('b'));
   assert.notEqual(cacheKey('a'), cacheKey('a', { ...POLICY, fps: 4 }));
+  assert.notEqual(cacheKey('a'), cacheKey('a', { ...POLICY, resolution: 'high' }));
+});
+test('policyForModel accepts bounded fps and resolution options and rejects invalid values', () => {
+  const custom = policyForModel('gemini-3.6-flash', { fps: 5, resolution: 'high' });
+  assert.equal(custom.model, 'gemini-3.6-flash');
+  assert.equal(custom.fps, 5);
+  assert.equal(custom.resolution, 'high');
+  assert.equal(policyForModel(undefined, { fps: 24 }).fps, 24);
+  for (const invalidOptions of [
+    { fps: 0 },
+    { fps: -2 },
+    { fps: 25 },
+    { fps: Number.NaN },
+    { resolution: 'invalid' },
+  ]) {
+    assert.throws(() => policyForModel('gemini-3.6-flash', invalidOptions), { code: 'INVALID_POLICY' });
+  }
 });

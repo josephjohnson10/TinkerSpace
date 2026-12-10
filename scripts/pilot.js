@@ -6,9 +6,17 @@ import { policyForModel } from '../src/analysis.js';
 import { AppError } from '../src/analysis.js';
 import { MediaError } from '../src/media.js';
 
+function readFlag(args, name, errorCode, errorMessage) {
+  const index = args.indexOf(name);
+  if (index < 0) return undefined;
+  const value = args[index + 1];
+  if (!value || value.startsWith('--')) throw new AppError(errorCode, errorMessage);
+  return value;
+}
+
 const file = process.argv[2];
 if (!file || !process.argv.includes('--consent-google-free')) {
-  console.error('Usage: npm run pilot -- path/to/permitted.mp4 --consent-google-free [--model MODEL]');
+  console.error('Usage: npm run pilot -- path/to/permitted.mp4 --consent-google-free [--model MODEL] [--fps FPS] [--resolution default|low|medium|high]');
   console.error('This uploads footage to Google. Confirm this key’s project is on the Free tier. No paid model or automatic retry is used.');
   process.exit(1);
 }
@@ -22,11 +30,11 @@ try {
   await mkdir('.local-eval', { recursive: true, mode: 0o700 });
   const clip = await inspectVideo(resolve(file), { signal: cancellation.signal });
   record.clip = clip;
-  const modelIndex = process.argv.indexOf('--model');
-  if (modelIndex >= 0 && (!process.argv[modelIndex + 1] || process.argv[modelIndex + 1].startsWith('--'))) {
-    throw new AppError('MODEL_NOT_ALLOWED', 'Provide an explicitly reviewed model name after --model.');
-  }
-  const policy = policyForModel(modelIndex < 0 ? undefined : process.argv[modelIndex + 1]);
+  const model = readFlag(process.argv, '--model', 'MODEL_NOT_ALLOWED', 'Provide an explicitly reviewed model name after --model.');
+  const rawFps = readFlag(process.argv, '--fps', 'INVALID_POLICY', 'Provide a valid numeric sampling rate after --fps.');
+  const resolution = readFlag(process.argv, '--resolution', 'INVALID_POLICY', 'Provide default, low, medium, or high after --resolution.');
+  const fps = rawFps === undefined ? undefined : Number(rawFps);
+  const policy = policyForModel(model, { fps, resolution });
   record.policy = policy;
   const result = await analyseWithGemini(resolve(file), clip, {
     policy, signal: cancellation.signal,

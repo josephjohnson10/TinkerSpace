@@ -20,6 +20,11 @@ truth and not an accuracy result.
 - For clip-004, inspected chronological sheets at 8 frames/second, first/last
   frames, and a goal-area crop of every decoded frame from 4.760–5.560 seconds
   (50 frames/second). Large contact sheets were display-downscaled.
+- For `clip-005.mp4`, inspected chronological sheets at 4 frames/second, a dense
+  10 frames/second sequence from 1.500–5.900 seconds, and a goal-area crop at
+  10 frames/second from 2.600–4.700 seconds. For `control-001.mp4`, inspected
+  chronological sheets at 4 frames/second. Prior source-title exposure during
+  licensing is disclosed in `clip-005-LICENSE.md` and `control-001-LICENSE.md`.
 - All times below are approximate and relative to the local clip. Overview-sheet
   labels are sampling-grid times, not exact source-frame presentation timestamps;
   allow roughly 0.25 seconds for that sampling. Dense-interval labels derive from
@@ -118,6 +123,32 @@ transition was seen. The source description's claimed outcome was not used as a
 substitute for the inspected ball/net sequence, but prior exposure remains a
 potential reviewer-bias limitation.
 
+## clip-005.mp4
+
+18.528-second container (18.5185-second video stream) at 1920 × 1080; elevated
+sideline view. Blue kits face white kits with red accents; an orange/red-clad
+goalkeeper stands in the camera-right goal, and a green-shirted referee follows
+play.
+
+| Approximate time | Visible action |
+| --- | --- |
+| 0–1.4 s | A ball rests near the left-center of the pitch while players wait farther right near the penalty area and the goalkeeper stands in the camera-right goalmouth. A blue-clad player runs up and strikes the ball toward camera-right around 1.0–1.25 s. |
+| 1.4–2.3 s | The camera pans rapidly toward camera-right with heavy motion blur as players run toward the right penalty area. |
+| 2.3–3.6 s | As the view settles on the camera-right goal, the ball arcs high toward the camera-right corner of the goalmouth around 2.9–3.1 s while the orange/red goalkeeper leaps and falls backward toward camera-left. The ball drops inside the goal area near the camera-right post around 3.2–3.5 s. Exact airborne contact is obscured by player overlap and blur. |
+| 3.6–6.5 s | The goalkeeper sits on the grass inside the goalmouth and a white-clad player lies on the grass in front of the goal. A white-clad player retrieves and clears the ball from inside/near the right goalmouth toward camera-left around 6.0–6.5 s while the green-shirted referee points toward midfield. |
+| 6.5–18.5 s | Blue-clad players gather near the far touchline/midfield while white-clad players walk back toward camera-left/midfield. No further goalmouth action occurs. |
+
+Left-to-right attack toward the camera-right goal and the goalkeeper moving/falling
+toward camera-left are clear. No replay transition was seen. Prior source-title
+exposure during licensing is disclosed in `clip-005-LICENSE.md`.
+
+## control-001.mp4 (non-football control)
+
+6.865444-second silent clip at 640 × 368; outdoor dirt court with an elevated
+basketball hoop and rectangular backboard on the upper camera-right. Players pass
+and dribble by hand, drive toward the hoop, and a player in a salmon/pink shirt
+jumps and shoots toward the hoop at ~6.0–6.5 s. Clearly not football (`not_football`).
+
 ## Exact local files
 
 SHA-256 identifies the bytes reviewed; filenames alone are insufficient.
@@ -128,3 +159,5 @@ SHA-256 identifies the bytes reviewed; filenames alone are insufficient.
 | clip-002.mp4 | `cd5f795632dcc5a80dcc6a3aa9b9b2502136f45fec35be0b92f7552abd446403` |
 | clip-003.mp4 | `438df597b4b71a7d3857575917ff3fb7cacd766964771a843f9703d5908c63d7` |
 | clip-004.mp4 | `bb500152182377f71cf74a4bc375f488da8a2719d86f14018cb338cfbcc19218` |
+| clip-005.mp4 | `6ad5ed5c73e68fc61fa449d06fe1d7d042887fb0f21cf876dcfd8528fb890239` |
+| control-001.mp4 | `db21de5442dcbfbb6341b05995696a9ab6e55cd912c33b0680f3f58357012aa7` |

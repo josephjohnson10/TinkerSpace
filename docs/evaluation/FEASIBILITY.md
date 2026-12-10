@@ -131,3 +131,50 @@ used. The screenshot supplied by the owner showed that project on Free tier;
 the CLI does not verify billing status itself. No paid billing was enabled and
 no OpenAI requests were made. The authorized promotional-credit backup remains
 an untested candidate, not a demonstrated fix or a funding guarantee.
+
+## Round 2 — denser video sampling (5 FPS, high resolution)
+
+Evaluated 11 December 2026 IST (10 December UTC) on the same prompt/schema v2
+(`content_layers: ["frames"]`, `store: false`, zero automatic retries, zero
+OpenAI calls). The CLI was extended to allow explicit `--fps` (up to 24) and
+`--resolution` (`default`, `low`, `medium`, `high`).
+
+- A read-only `GET /v1beta/models` check confirmed the configured key lists
+  `gemini-4-hydrogen`, `gemini-3.6-flash`, and `gemini-3.5-flash-lite`; Google's
+  Developer API provides no endpoint to verify project billing tier or remaining
+  daily quota programmatically.
+- Added an unseen football sample (`samples/football/clip-005.mp4`, 18.528 s)
+  and a non-football control (`samples/control/control-001.mp4`, 6.865 s,
+  outdoor basketball), both documented in [REFERENCE_NOTES.md](REFERENCE_NOTES.md)
+  before running inference on them.
+
+| Clip | Model (5 FPS / high) | Elapsed | Video tokens | Observed evaluation |
+| --- | --- | --- | --- | --- |
+| 003 | `gemini-4-hydrogen` | ~25 s | 12,375 | Completed. Correctly described kicker left-to-right, goalkeeper diving **camera-left**, ball rebounding left, and `outcome: "unknown"`. **Pass.** |
+| 004 | `gemini-4-hydrogen` | — | — | **HTTP 503 (`PROVIDER_UNAVAILABLE`)**; upload deleted. (4 failures across 5 live Hydrogen attempts overall.) |
+| 003 | `gemini-3.6-flash` | ~22 s | 11,970 | Completed. Still claimed goalkeeper dives **camera-right** while keeper visibly dives **camera-left**. **Critical direction failure.** |
+| 004 | `gemini-3.6-flash` | ~21 s | 8,184 | Completed. Still fabricated a `"wall of field players"` / `"defensive wall"` and reversed goalkeeper dive to **camera-right** (visibly dives **camera-left**). **Fabricated position + wrong direction.** |
+| 002 | `gemini-3.6-flash` | ~24 s | 13,992 | Completed (`status: "limited"`). Kick direction and pan (`camera-left`) matched and outcomes stayed `unknown`, though claimed a `"goalpost"` during a 2.6 s pan over an unconfirmed vertical post. **Mixed / borderline.** |
+| 001 | `gemini-3.6-flash` | ~35 s | 39,600 | Remote `completed`, rejected locally as **`INVALID_OUTPUT`** (HTTP 502) during structural validation. **Failed.** |
+| 005 | `gemini-3.6-flash` | ~29 s | 24,552 | Completed on unseen clip. Reversed goalkeeper dive to **camera-right** / `"right post"` (visibly jumps/falls **camera-left**), mislocated blue huddle as `"camera-left background"`, and labelled `"Free kick taken"` / `"celebrate"` against v2 rules. **Critical direction + position failure.** |
+| control-001 | `gemini-3.6-flash` | ~15 s | 8,976 | Completed. Correctly returned `status: "not_football"`, `events: []` (identified basketball). **Pass.** |
+
+All eight Round 2 requests confirmed deletion of their uploaded Google file (`cleanup: "deleted"`).
+
+### Final decision: stop the automatic-description approach
+
+Denser sampling (`5 FPS`, `resolution: "high"`, roughly 10× the video input
+tokens of the 2 FPS runs) did not make the output reliable enough for blind
+listeners:
+
+1. `gemini-3.6-flash` failed accuracy on 3 of the 4 completed football clips
+   (`003`, `004`, and unseen `005`) with reversed goalkeeper directions and a
+   fabricated defensive wall, and produced `INVALID_OUTPUT` on `001`.
+2. `gemini-4-hydrogen` gave an accurate description on `003` at 5 FPS/high, but
+   failed with HTTP 503 high demand on `004` (4 failures out of 5 total
+   attempts across both rounds).
+
+Consistent with the project's predeclared stop rule, **do not build the
+accessible upload-to-audio application on this unreliable automatic-description
+pipeline**. Preserve the feasibility harness and evaluation findings as a clear
+engineering record, and choose a simpler, reliably verifiable hackathon project.

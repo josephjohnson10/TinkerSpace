@@ -4,10 +4,14 @@ A sports-accessibility experiment for the **Codex Community Hackathon — Kochi,
 Fitness Edition**: help blind and low-vision football fans explore short clips
 through audio descriptions and timestamped replay.
 
-> **Milestone 1: the developer feasibility harness works; the AI accuracy gate
-> failed. There is no accessible end-user application yet.** Live tests produced
-> an invented goal and a reversed goalkeeper direction. Passing software tests or
-> receiving `status: usable` from a model does not make its description true.
+> **Milestone 1: the developer feasibility harness works; both the initial 2 FPS
+> accuracy gate and the follow-up 5 FPS high-resolution gate failed. There is no
+> accessible end-user application, and the automatic-description approach is
+> stopped.** Live tests produced invented goals, fabricated player walls,
+> `INVALID_OUTPUT`, and repeated reversed goalkeeper directions even at 5 FPS
+> high resolution on `gemini-3.6-flash`, while `gemini-4-hydrogen` failed 4 of 5
+> live attempts with HTTP 503 high demand. Passing software tests or receiving
+> `status: usable` from a model does not make its description true.
 
 Read the [live findings and go/no-go decision](docs/evaluation/FEASIBILITY.md).
 The [original researched algorithm](docs/PROTOTYPE_ALGORITHM.md) describes the
@@ -21,8 +25,9 @@ intended product, not completed functionality.
   timeouts, no automatic inference retries and safe provider error messages.
 - Schema checks and three deterministic replay-answer helpers. These helpers
   repeat saved observations; they do not independently verify them.
-- Four licensed football samples, visual reference notes and an automated test
-  suite. CI does not receive credentials or call an AI service.
+- Five licensed football samples, one non-football basketball control sample,
+  visual reference notes, and an automated test suite. CI does not receive
+  credentials or call an AI service.
 
 **Not built:** browser upload, narration, keyboard/screen-reader UI, persistent
 result cache, OpenAI backup, public deployment or blind-user evaluation.
@@ -55,7 +60,7 @@ different data-use terms on free services; upload only permitted, non-sensitive
 footage after reviewing those terms.
 
 ```sh
-npm run pilot -- samples/football/clip-003.mp4 --consent-google-free --model gemini-3.6-flash
+npm run pilot -- samples/football/clip-003.mp4 --consent-google-free --model gemini-3.6-flash [--fps 5] [--resolution high]
 ```
 
 The candidate allowlist is `gemini-4-hydrogen` (the default),
@@ -106,7 +111,9 @@ blind or low-vision users. None of those requirements has been validated yet.
 ## Samples and licensing
 
 See [sample provenance](samples/football/README.md), the
-[fourth sample's attribution](samples/football/clip-004-LICENSE.md), and the
+[fourth sample's attribution](samples/football/clip-004-LICENSE.md), the
+[fifth sample's attribution](samples/football/clip-005-LICENSE.md), the
+[non-football control attribution](samples/control/control-001-LICENSE.md), and the
 [frame-based reference notes](docs/evaluation/REFERENCE_NOTES.md). These notes
 disclose sampling and reviewer-bias limitations; they are not perfect ground truth.
 

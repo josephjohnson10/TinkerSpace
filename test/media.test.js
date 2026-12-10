@@ -67,18 +67,20 @@ after(async () => {
   if (directory) await rm(directory, { recursive: true, force: true });
 });
 
-test('fully decodes and hashes all four bundled football samples', async () => {
-  for (const number of ['001', '002', '003', '004']) {
-    const path = sample(number);
+test('fully decodes and hashes all bundled samples', async () => {
+  for (const [path, expectedAudio, isClip1] of [
+    ...['001', '002', '003', '004', '005'].map((number) => [sample(number), true, number === '001']),
+    [fileURLToPath(new URL('../samples/control/control-001.mp4', import.meta.url)), false, false],
+  ]) {
     const result = await inspectVideo(path);
     const bytes = await readFile(path);
     assert.equal(result.sha256, createHash('sha256').update(bytes).digest('hex'));
     assert.equal(result.bytes, bytes.length);
-    assert.equal(result.hasAudio, true);
+    assert.equal(result.hasAudio, expectedAudio);
     assert.equal(result.mimeType, 'video/mp4');
     assert.ok(result.durationSeconds >= 5 && result.durationSeconds <= 30.5);
     assert.ok(result.width * result.height <= 1920 * 1080);
-    if (number === '001') assert.equal(result.durationSeconds, 30.03);
+    if (isClip1) assert.equal(result.durationSeconds, 30.03);
   }
 });
 
