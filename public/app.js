@@ -103,8 +103,15 @@ function speakUtterance(text, { continuous = false } = {}) {
   updateSpeechLabels();
 
   const sessionId = ++state.speechSessionId;
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(formatCommentatorSpeech(text));
   utterance.lang = 'en-US';
+  const voice = pickCommentatorVoice();
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang || 'en-US';
+  }
+  utterance.rate = 1.05;
+  utterance.pitch = 1.0;
   state.activeUtterance = utterance;
 
   utterance.onend = () => {
@@ -158,6 +165,26 @@ function speakUtterance(text, { continuous = false } = {}) {
   }
 }
 
+function pickCommentatorVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const english = voices.filter((v) => /^en([-_]|$)/iu.test(v.lang || ''));
+  if (!english.length) return null;
+  const preferredNames = ['Daniel', 'Arthur', 'Oliver', 'Serena', 'Google UK English Male', 'Samantha'];
+  for (const name of preferredNames) {
+    const match = english.find((v) => v.name.includes(name));
+    if (match) return match;
+  }
+  return english.find((v) => v.localService) || english[0];
+}
+
+function formatCommentatorSpeech(text) {
+  return String(text || '')
+    .replace(/\. (?=[A-Z])/gu, '... ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
 function currentSpeechText() {
   const clip = state.activeClip;
   if (!clip) return '';
@@ -166,11 +193,13 @@ function currentSpeechText() {
   }
   if (state.cursor < 0) {
     const warnings = (clip.warnings || []).join(' ');
-    return `Overview. ${clip.overview}${warnings ? ` Caveat: ${warnings}` : ''}`;
+    const prefix = clip.verificationStatus === 'verified_human' ? 'Match overview.' : 'Draft overview, unverified.';
+    return `${prefix} ${clip.overview}${warnings ? ` Caution: ${warnings}` : ''}`;
   }
   const ev = clip.events[state.cursor];
   const unc = (ev.uncertainty || []).join(' ');
-  return `Moment ${state.cursor + 1} of ${clip.events.length}, ${ev.startSeconds.toFixed(1)} seconds. ${ev.title}. ${ev.description}${unc ? ` Note: ${unc}` : ''}`;
+  const timeCue = `${ev.startSeconds.toFixed(1)} seconds.`;
+  return `${ev.title}, ${timeCue} ${ev.description}${unc ? ` Caution: ${unc}` : ''}`;
 }
 
 function syncTimeline() {
@@ -424,6 +453,9 @@ function bindEvents() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       stopAudio({ pauseVideo: true });
+    } else if (e.key === 'Tab' && state.isSpeaking) {
+      // Yield immediately to screen-reader navigation focus so VoiceOver never collides with Read Aloud.
+      stopAudio({ pauseVideo: false });
     }
   });
 }

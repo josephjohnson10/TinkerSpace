@@ -68,6 +68,7 @@ GROUNDING RULES:
 - Never invent a goalkeeper, goalmouth, or goalpost unless directly visible on pitch in the keyframes.
 - When ball tracking coverage is low or absent during a window, explicitly say the ball path is unclear and stay conservative.
 - Return not_football with events=[] if keyframes show another sport (e.g. basketball) or non-football scene.
+- COMMENTARY STYLE (Audio-Descriptive Commentary): Write crisp, vivid, present-tense match description following ball movement, kit colours (only when clear), and body action ("Player in purple drives forward... strikes camera-right as the keeper drops low..."). Never pad with filler, tactical speculation, or unverified outcomes.
 - WORD & TIME LIMITS: Keep overview <= 55 words, each event description <= 34 words, 0 to 5 events total, every startSeconds >= previous startSeconds, every endSeconds <= ${tracks.durationSeconds.toFixed(2)}, and every evidenceTime inside [startSeconds, endSeconds].`;
 }
 
