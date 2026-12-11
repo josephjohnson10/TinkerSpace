@@ -1,8 +1,11 @@
 const elements = {
   clipSelect: document.getElementById('clip-select'),
+  clipBadge: document.getElementById('clip-badge'),
+  clipDims: document.getElementById('clip-dims'),
   video: document.getElementById('clip-video'),
   descTrack: document.getElementById('track-descriptions'),
   momentHeading: document.getElementById('moment-heading'),
+  momentTime: document.getElementById('moment-time'),
   playClipBtn: document.getElementById('play-clip-btn'),
   readoutText: document.getElementById('readout-text'),
   readoutNote: document.getElementById('readout-note'),
@@ -13,6 +16,10 @@ const elements = {
   qaButtons: [...document.querySelectorAll('.qa-btn')],
   qaAnswer: document.getElementById('qa-answer'),
   footer: document.getElementById('provenance-footer'),
+  timelineProgress: document.getElementById('timeline-progress'),
+  timelineSegments: document.getElementById('timeline-segments'),
+  timeElapsed: document.getElementById('time-elapsed'),
+  timeTotal: document.getElementById('time-total'),
 };
 
 const INTER_MOMENT_DELAY_MS = 450;
@@ -37,8 +44,20 @@ function syncAriaLive() {
   elements.qaAnswer.setAttribute('aria-live', mode);
 }
 
+function setBtnLabel(btn, text) {
+  const label = btn.querySelector('.btn-label');
+  if (label) label.textContent = text;
+  else btn.textContent = text;
+}
+
 function updateSpeechLabels() {
-  elements.readBtn.textContent = state.isSpeaking ? 'Pause Reading' : 'Read Aloud';
+  setBtnLabel(elements.readBtn, state.isSpeaking ? 'Pause Reading' : 'Read Aloud');
+  elements.readBtn.dataset.speaking = String(state.isSpeaking);
+}
+
+function updatePlayLabel() {
+  setBtnLabel(elements.playClipBtn, elements.video.paused ? 'Play Clip' : 'Pause Clip');
+  elements.playClipBtn.dataset.playing = String(!elements.video.paused);
 }
 
 function stopAudio({ pauseVideo = true, keepFlow = false } = {}) {
@@ -139,10 +158,6 @@ function speakUtterance(text, { continuous = false } = {}) {
   }
 }
 
-function updatePlayLabel() {
-  elements.playClipBtn.textContent = elements.video.paused ? 'Play Clip' : 'Pause Clip';
-}
-
 function currentSpeechText() {
   const clip = state.activeClip;
   if (!clip) return '';
@@ -158,24 +173,79 @@ function currentSpeechText() {
   return `Moment ${state.cursor + 1} of ${clip.events.length}, ${ev.startSeconds.toFixed(1)} seconds. ${ev.title}. ${ev.description}${unc ? ` Note: ${unc}` : ''}`;
 }
 
+function syncTimeline() {
+  const clip = state.activeClip;
+  const dur = Math.max(0.1, Number(clip?.durationSeconds) || 0.1);
+  const current = Math.min(dur, Math.max(0, Number(elements.video.currentTime) || 0));
+  const pct = (current / dur) * 100;
+  elements.timelineProgress.style.width = `${pct.toFixed(2)}%`;
+  elements.timeElapsed.textContent = `${current.toFixed(1)}s`;
+  elements.timeTotal.textContent = `${dur.toFixed(1)}s`;
+
+  const segButtons = elements.timelineSegments.querySelectorAll('.timeline-seg');
+  segButtons.forEach((el, idx) => {
+    el.classList.toggle('is-active', idx === state.cursor);
+  });
+}
+
+function renderTimelineSegments(clip) {
+  elements.timelineSegments.innerHTML = '';
+  const events = clip?.events || [];
+  const dur = Math.max(0.1, Number(clip?.durationSeconds) || 0.1);
+  events.forEach((ev, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'timeline-seg';
+    btn.tabIndex = -1;
+    btn.title = `${ev.startSeconds.toFixed(1)}s – ${ev.endSeconds.toFixed(1)}s: ${ev.title}`;
+    const leftPct = Math.max(0, (ev.startSeconds / dur) * 100);
+    const widthPct = Math.max(2, ((ev.endSeconds - ev.startSeconds) / dur) * 100);
+    btn.style.left = `${leftPct.toFixed(2)}%`;
+    btn.style.width = `${Math.min(100 - leftPct, widthPct).toFixed(2)}%`;
+    btn.addEventListener('click', () => setCursor(idx, { continueReading: state.isReadingFlow }));
+    elements.timelineSegments.appendChild(btn);
+  });
+}
+
+function updateClipBadges(clip) {
+  if (!clip) return;
+  if (clip.status === 'not_football') {
+    elements.clipBadge.textContent = 'Non-Football Control';
+    elements.clipBadge.dataset.kind = 'neutral';
+  } else if (clip.verificationStatus === 'verified_human') {
+    elements.clipBadge.textContent = 'Human Verified';
+    elements.clipBadge.dataset.kind = 'verified';
+  } else {
+    elements.clipBadge.textContent = 'Unverified AI Draft';
+    elements.clipBadge.dataset.kind = 'draft';
+  }
+
+  const dims = clip.width && clip.height ? `${clip.width}×${clip.height}` : 'MP4';
+  const dur = Number(clip.durationSeconds || 0).toFixed(1);
+  elements.clipDims.textContent = `${dims} · ${dur}s`;
+}
+
 function renderView() {
   const clip = state.activeClip;
   if (!clip) return;
 
   const events = clip.events || [];
   const hasMoments = events.length > 0;
+  updatePlayLabel();
+  updateSpeechLabels();
+  updateClipBadges(clip);
 
-  if (state.cursor < 0 || !hasMoments) {
-    elements.momentHeading.textContent = clip.status === 'not_football'
-      ? 'Overview · Not football'
-      : `Overview · ${events.length} moment${events.length === 1 ? '' : 's'}`;
+  if (state.cursor < 0 || !events[state.cursor]) {
+    elements.momentHeading.textContent = hasMoments ? `Overview · ${events.length} moments` : 'Overview';
+    elements.momentTime.textContent = `0.0s — ${Number(clip.durationSeconds || 0).toFixed(1)}s`;
     elements.readoutText.textContent = clip.overview;
     const warnings = (clip.warnings || []).join(' ');
     elements.readoutNote.hidden = !warnings;
     elements.readoutNote.textContent = warnings ? `Note: ${warnings}` : '';
   } else {
     const ev = events[state.cursor];
-    elements.momentHeading.textContent = `Moment ${state.cursor + 1} of ${events.length} (${ev.startSeconds.toFixed(1)}s – ${ev.endSeconds.toFixed(1)}s)`;
+    elements.momentHeading.textContent = `Moment ${state.cursor + 1} of ${events.length}`;
+    elements.momentTime.textContent = `${ev.startSeconds.toFixed(1)}s — ${ev.endSeconds.toFixed(1)}s`;
     elements.readoutText.textContent = `${ev.title}. ${ev.description}`;
     const unc = (ev.uncertainty || []).join(' ');
     elements.readoutNote.hidden = !unc;
@@ -189,6 +259,7 @@ function renderView() {
   }
 
   elements.footer.textContent = `${clip.sourceLabel} · ${clip.licenseSummary} · ${clip.attribution}`;
+  syncTimeline();
 }
 
 function clearAnswer() {
@@ -263,6 +334,7 @@ async function loadClip(id) {
     clearAnswer();
     elements.video.src = clip.mediaUrl;
     elements.descTrack.src = `/api/clips/${encodeURIComponent(clip.id)}/vtt?kind=descriptions`;
+    renderTimelineSegments(clip);
     renderView();
   } catch {
     elements.readoutText.textContent = 'Unable to load the selected clip.';
@@ -319,6 +391,7 @@ function bindEvents() {
     updatePlayLabel();
   });
   elements.video.addEventListener('timeupdate', () => {
+    syncTimeline();
     if (elements.video.paused || state.isSpeaking || !state.activeClip) return;
     const events = state.activeClip.events || [];
     const matched = findMomentIndexAtTime(events, elements.video.currentTime);
@@ -332,10 +405,12 @@ function bindEvents() {
   elements.video.addEventListener('pause', () => {
     updatePlayLabel();
     syncAriaLive();
+    syncTimeline();
   });
   elements.video.addEventListener('ended', () => {
     updatePlayLabel();
     syncAriaLive();
+    syncTimeline();
   });
   elements.video.addEventListener('error', () => {
     elements.readoutNote.hidden = false;
